@@ -271,7 +271,7 @@ Mouse 3 W   M Resize
 #---------------------------------------------------------------------------
 # Keys
 #---------------------------------------------------------------------------
-Key Tab     A   M   WindowList Root c c NoGeometry, CurrentDesk, SelectOnRelease Meta_L
+Key Tab     A   M   WindowList Root c c NoGeometry, CurrentDesk, SelectOnRelease Alt_L
 Key Escape  A   M   Menu MenuDesktop
 Key F4      WTSF M  Close
 Key F9      WTSF M  Iconify
@@ -309,7 +309,7 @@ AddToMenu   MenuDesktop "Desktop" Title
 + ""                         Nop
 + "&Applications"            Popup MenuApps
 + "&Windows"                 WindowList NoGeometry
-+ "&Desks"                   Popup MenuDesks
++ "&Pages"                   Popup MenuPages
 + ""                         Nop
 + "&Customize"               Popup MenuCustomize
 + ""                         Nop
@@ -355,12 +355,12 @@ AddToMenu   MenuApps "Applications" Title
 + "File Manager"             Exec exec x-file-manager
 + "Calculator"               Exec exec xcalc
 
-DestroyMenu MenuDesks
-AddToMenu   MenuDesks "Desks" Title
-+ "Desk 1"                   GotoPage 0 0
-+ "Desk 2"                   GotoPage 1 0
-+ "Desk 3"                   GotoPage 0 1
-+ "Desk 4"                   GotoPage 1 1
+DestroyMenu MenuPages
+AddToMenu   MenuPages "Pages" Title
++ "Page 1"                   GotoPage 0 0
++ "Page 2"                   GotoPage 1 0
++ "Page 3"                   GotoPage 0 1
++ "Page 4"                   GotoPage 1 1
 
 DestroyMenu MenuCustomize
 AddToMenu   MenuCustomize "Customize" Title
@@ -447,7 +447,7 @@ DestroyModuleConfig StatusPanel: *
 *StatusPanel: (Id clock, Title (Left) "Clock", Action Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py calendar)
 
 #---------------------------------------------------------------------------
-# Desks overview (pager, bottom-right)
+# Pager (the four pages of Desk 1, bottom-right)
 #---------------------------------------------------------------------------
 DestroyModuleConfig FvwmPager: *
 *FvwmPager: Geometry 160x120-0-0

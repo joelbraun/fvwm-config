@@ -33,6 +33,6 @@ place rofi/irix.rasi   "$HOME/.config/rofi/irix.rasi"
 missing=""
 for c in fvwm3 rofi xsetroot fvwm-root python3 nmcli bluetoothctl pactl brightnessctl xsecurelock xss-lock feh xmessage; do command -v $c >/dev/null || missing="$missing $c"; done
 fc-list 2>/dev/null | grep -q "Nimbus Sans" || missing="$missing fonts-urw-base35"
-[ -n "$missing" ] && echo "\nmissing:$missing\n  run: sudo ./deps.sh --wezterm"
+[ -n "$missing" ] && printf "\nmissing:%s\n  run: sudo ./deps.sh --wezterm\n" "$missing"
 command -v wezterm >/dev/null || echo "note: wezterm not found; terminals fall back to xterm (https://wezterm.org)"
 echo "Done. Restart fvwm (desktop menu -> Restart 4Dwm) or log into an FVWM3 session."

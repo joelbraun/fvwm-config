@@ -26,6 +26,7 @@ import datetime
 import fcntl
 import html
 import os
+import re
 import select
 import signal
 import shutil
@@ -44,6 +45,9 @@ os.makedirs(RUNDIR, exist_ok=True)
 
 # Battery alarms (percent, while discharging)
 BAT_WARN, BAT_CRIT, BAT_SUSPEND = 10, 5, 3
+# Still at or below BAT_SUSPEND after waking up: suspend again after this
+# many seconds awake (monotonic time doesn't count time spent suspended).
+BAT_RESUSPEND_AFTER = 120
 COLORSET_NORMAL, COLORSET_ALERT = 7, 11
 
 
@@ -155,12 +159,16 @@ def battery_text(b):
 
 
 def battery_check(b):
-    """Warn at 10% and 5%, suspend at 3%. Each fires once per discharge."""
+    """Warn at 10% and 5% (once per discharge) and suspend at 3%.
+
+    The suspend repeats if the machine is woken and left unplugged for
+    BAT_RESUSPEND_AFTER seconds, so it can't run the battery flat.
+    """
     state_file = f"{RUNDIR}/fvwm-battery-alarm"
     try:
-        fired = open(state_file).read().strip()
+        fired, _, when = open(state_file).read().strip().partition(" ")
     except OSError:
-        fired = ""
+        fired, when = "", ""
     if not b or b["ac"] or b["status"] == "Charging":
         if fired:
             os.remove(state_file)
@@ -172,10 +180,18 @@ def battery_check(b):
         level = "crit"
     elif pct <= BAT_WARN:
         level = "warn"
-    if level and level != fired and not (level == "warn" and fired in ("crit", "suspend")):
-        open(state_file, "w").write(level)
+    rank = {"": 0, "warn": 1, "crit": 2, "suspend": 3}
+    try:
+        awake = time.monotonic() - float(when)
+    except ValueError:
+        awake = 0
+    again = level == "suspend" and fired == "suspend" and awake >= BAT_RESUSPEND_AFTER
+    if level and (rank[level] > rank.get(fired, 0) or again):
+        open(state_file, "w").write(f"{level} {time.monotonic()}")
         if level == "suspend":
-            alert(f"Battery at {pct}%. Suspending now.")
+            alert(f"Battery at {pct}%. Suspending now.\n"
+                  f"If woken without power, it suspends again after "
+                  f"{BAT_RESUSPEND_AFTER // 60} minutes.")
             time.sleep(3)
             run("loginctl", "lock-session")
             run("systemctl", "suspend")
@@ -273,20 +289,60 @@ def wifi_menu():
     print("\n".join(p))
 
 
+def wifi_join_secured(ssid, sec, pw):
+    """Make a profile for a new secured network and bring it up.
+
+    The password goes to nmcli in a private passwd-file, never on the
+    command line, where any user could read it with `ps`.
+    Returns (rc, message).
+    """
+    words = sec.split()
+    if "802.1X" in words:
+        return 1, "This is an enterprise (802.1X) network; set it up in Network Settings."
+    if "WEP" in words:
+        mgmt, key = "none", "802-11-wireless-security.wep-key0"
+    elif "WPA3" in words and not ({"WPA1", "WPA2"} & set(words)):
+        mgmt, key = "sae", "802-11-wireless-security.psk"
+    else:
+        mgmt, key = "wpa-psk", "802-11-wireless-security.psk"
+    rc, out, err = run("nmcli", "con", "add", "type", "wifi", "con-name", ssid,
+                       "ssid", ssid, "wifi-sec.key-mgmt", mgmt)
+    m = re.search(r"\(([0-9a-f-]{36})\)", out)
+    if rc != 0 or not m:
+        return 1, err or out
+    uuid = m.group(1)
+    pwfile = f"{RUNDIR}/fvwm-wifi-{os.getpid()}"
+    try:
+        fd = os.open(pwfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(f"{key}:{pw}\n")
+        rc, out, err = run("nmcli", "--wait", "30", "con", "up", "uuid", uuid,
+                           "passwd-file", pwfile, timeout=40)
+    finally:
+        try:
+            os.remove(pwfile)
+        except OSError:
+            pass
+    if rc != 0:  # don't leave a broken profile that looks "saved" next time
+        run("nmcli", "con", "delete", "uuid", uuid)
+    return rc, err or out
+
+
 def wifi_connect(hexid):
     ssid = bytes.fromhex(hexid).decode(errors="replace")
     nets = {n["ssid"]: n for n in scan()}
-    secured = bool(nets.get(ssid, {}).get("sec", "").strip("- "))
-    cmd = ["nmcli", "--wait", "30", "dev", "wifi", "connect", ssid]
-    if secured and ssid not in saved_ssids():
+    sec = nets.get(ssid, {}).get("sec", "")
+    if sec.strip("- ") and ssid not in saved_ssids():
         rc, pw, _ = run("rofi", "-dmenu", "-password", "-lines", "0",
                         "-p", f"Password for {ssid}", timeout=300)
         if rc != 0 or not pw:
             return
-        cmd += ["password", pw]
-    rc, out, err = run(*cmd, timeout=40)
+        rc, msg = wifi_join_secured(ssid, sec, pw)
+    else:
+        rc, out, err = run("nmcli", "--wait", "30", "dev", "wifi", "connect", ssid, timeout=40)
+        msg = err or out
     if rc != 0:
-        error(f"Could not join {ssid}:\n{err or out}")
+        error(f"Could not join {ssid}:\n{msg}")
     refresh()
 
 
