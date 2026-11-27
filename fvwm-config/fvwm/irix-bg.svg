@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1366" height="768" viewBox="0 0 1366 768" preserveAspectRatio="none">
+  <!-- Indigo Magic style desktop: deep indigo at the top fading to pale lilac-slate -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#232c55"/>
+      <stop offset="0.45" stop-color="#4b5a8a"/>
+      <stop offset="0.8"  stop-color="#8590b4"/>
+      <stop offset="1"    stop-color="#aeb2cc"/>
+    </linearGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#g)"/>
+</svg>

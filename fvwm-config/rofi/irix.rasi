@@ -1,0 +1,65 @@
+/* IRIX / Indigo Magic look for rofi, matching ~/.fvwm/config menus */
+* {
+    font:             "Nimbus Sans Bold Italic 11";
+    bg:               #b4c0c8;
+    bg-sel:           #c7d2d9;
+    hi:               #e2e9ee;
+    sh:               #6c7a84;
+    rose:             #d2aaa0;
+    rose-sh:          #8a6058;
+    fg:               #000000;
+    fg-dim:           #3c4852;
+    background-color: transparent;
+    text-color:       @fg;
+}
+
+window {
+    width:            520px;
+    location:         center;
+    anchor:           center;
+    y-offset:         -80px;
+    background-color: @bg;
+    border:           2px;
+    border-color:     @sh;
+    padding:          0;
+}
+
+mainbox  { children: [ inputbar, listview, mode-switcher ]; spacing: 0; }
+
+inputbar {
+    background-color: @rose;
+    border:           0 0 2px 0;
+    border-color:     @rose-sh;
+    padding:          6px 10px;
+    spacing:          8px;
+    children:         [ prompt, entry ];
+}
+prompt   { text-color: @fg; }
+entry    { placeholder: "type to search…"; placeholder-color: #6e4a44; cursor: text; }
+
+listview {
+    lines:            10;
+    columns:          1;
+    fixed-height:     false;
+    scrollbar:        false;
+    padding:          4px;
+    spacing:          2px;
+}
+
+element {
+    padding:          4px 8px;
+    spacing:          8px;
+    border:           2px;
+    border-color:     @bg;
+}
+element normal.normal, element alternate.normal { background-color: @bg; }
+element selected.normal {
+    background-color: @bg-sel;
+    border-color:     @sh;
+}
+element-icon { size: 20px; }
+element-text { vertical-align: 0.5; }
+
+mode-switcher { border: 2px 0 0 0; border-color: @sh; }
+button        { padding: 4px; text-color: @fg-dim; background-color: @bg; }
+button selected { text-color: @fg; background-color: @rose; }

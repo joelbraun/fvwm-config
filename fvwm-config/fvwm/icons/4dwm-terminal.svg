@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- winterm: a little console with a shell prompt -->
+  <path d="M14 38h20l3 6H11z" fill="#9fabb5" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="4" y="4" width="40" height="33" rx="2" fill="#b4c0c8" stroke="#1c1c24" stroke-width="1.5"/>
+  <path d="M6 35V6h36" fill="none" stroke="#e2e9ee" stroke-width="1.5"/>
+  <rect x="8" y="8" width="32" height="23" fill="#232c55" stroke="#1c1c24" stroke-width="1"/>
+  <path d="M11 13l5 3-5 3" fill="none" stroke="#d2aaa0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 20h7" stroke="#dfe4e8" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="38" cy="34" r="1.2" fill="#3d7a34"/>
+</svg>

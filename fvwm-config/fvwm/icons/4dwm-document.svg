@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- document viewer / office: stacked pages with a picture -->
+  <path d="M13 8h22l7 7v29H13z" fill="#dfe4e8" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M7 4h22l7 7v31H7z" fill="#f0f3f5" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M29 4v7h7" fill="#b4c0c8" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="11" y="14" width="13" height="10" fill="#4b5a8a" stroke="#1c1c24" stroke-width="1"/>
+  <path d="M11 24l4-5 3 3 2-2 4 4z" fill="#d2aaa0"/>
+  <path d="M11 29h20M11 33h20M11 37h14" stroke="#5c6873" stroke-width="1.6"/>
+</svg>

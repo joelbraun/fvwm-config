@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- Generic minimized-window icon in 4Dwm colours: a tiny bevelled window -->
+  <rect x="4" y="6" width="40" height="36" fill="#b4c0c8"/>
+  <path d="M4 42V6h40" fill="none" stroke="#e2e9ee" stroke-width="2"/>
+  <path d="M44 6v36H4" fill="none" stroke="#5c6873" stroke-width="2"/>
+  <rect x="7" y="9" width="34" height="7" fill="#d2aaa0"/>
+  <rect x="8.5" y="11.5" width="4" height="2" fill="#5c6873"/>
+  <rect x="35" y="10.5" width="4.5" height="4.5" fill="none" stroke="#5c6873"/>
+  <rect x="7" y="18" width="34" height="21" fill="#dfe4e8"/>
+  <path d="M10 23h16M10 27h22M10 31h12M10 35h18" stroke="#3c4852" stroke-width="1.6"/>
+</svg>

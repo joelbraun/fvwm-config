@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- web browser: a globe with an orbit -->
+  <circle cx="24" cy="24" r="16" fill="#4b5a8a" stroke="#1c1c24" stroke-width="1.5"/>
+  <path d="M24 8c-6 5-6 27 0 32M24 8c6 5 6 27 0 32M8.5 20h31M8.5 28h31M24 8v32" fill="none" stroke="#9fb0d0" stroke-width="1.2"/>
+  <path d="M15 13c3 1 4 4 2 6s-5 1-6-1M28 26c3-1 6 1 5 4s-4 3-6 1" fill="#d2aaa0" stroke="#1c1c24" stroke-width="1"/>
+  <path d="M13 15a12 12 0 0 1 7-5" fill="none" stroke="#c9d3ea" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="24" cy="24" rx="22" ry="7" transform="rotate(-25 24 24)" fill="none" stroke="#d2aaa0" stroke-width="2"/>
+</svg>

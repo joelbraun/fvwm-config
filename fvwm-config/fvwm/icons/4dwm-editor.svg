@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- text editor: a page with a pencil -->
+  <path d="M8 4h22l9 9v31H8z" fill="#f0f3f5" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M30 4v9h9" fill="#b4c0c8" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M12 16h14M12 21h20M12 26h16M12 31h12M12 36h9" stroke="#5c6873" stroke-width="1.6"/>
+  <path d="M40 18l4 4-17 17-6 2 2-6z" fill="#d2aaa0" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M37 21l4 4" stroke="#1c1c24" stroke-width="1.2"/>
+  <path d="M23 35l2 2" stroke="#1c1c24" stroke-width="1.2"/>
+</svg>

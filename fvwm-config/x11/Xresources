@@ -1,0 +1,50 @@
+! IRIX winterm look for xterm, matching wezterm/wezterm.lua.
+! Loaded by fvwm at startup (xrdb -merge), so it only affects new xterms.
+
+XTerm*termName:            xterm-256color
+XTerm*utf8:                2
+XTerm*faceName:            DejaVu Sans Mono
+XTerm*faceSize:            10.5
+XTerm*renderFont:          true
+XTerm*saveLines:           4096
+XTerm*metaSendsEscape:     true
+XTerm*internalBorder:      4
+XTerm*borderWidth:         0
+XTerm*cursorBlink:         false
+XTerm*selectToClipboard:   true
+
+! Colours
+XTerm*background:          #dfe4e8
+XTerm*foreground:          #101418
+XTerm*cursorColor:         #8a3f33
+XTerm*pointerColor:        #101418
+XTerm*highlightColorMode:  true
+XTerm*highlightColor:      #d2aaa0
+XTerm*highlightTextColor:  #000000
+XTerm*color0:              #1c1c24
+XTerm*color1:              #a8322a
+XTerm*color2:              #3d7a34
+XTerm*color3:              #8a6a10
+XTerm*color4:              #2c4f8f
+XTerm*color5:              #7b3f86
+XTerm*color6:              #2a7480
+XTerm*color7:              #9fabb5
+XTerm*color8:              #5c6873
+XTerm*color9:              #c9503f
+XTerm*color10:             #4f9a44
+XTerm*color11:             #a8841c
+XTerm*color12:             #4a6fb5
+XTerm*color13:             #9a5aa6
+XTerm*color14:             #3e93a0
+XTerm*color15:             #f0f3f5
+XTerm*colorBDMode:         false
+XTerm*boldColors:          false
+
+! Slim slate scrollbar on the right, like winterm
+XTerm*scrollBar:           true
+XTerm*rightScrollBar:      true
+XTerm*scrollbar.width:     12
+XTerm*scrollbar.background: #b4c0c8
+XTerm*scrollbar.foreground: #6c7a84
+XTerm*scrollbar.thumb:     None
+XTerm*scrollbar.borderWidth: 0

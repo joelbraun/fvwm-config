@@ -1,0 +1,470 @@
+##############################################################################
+#  ~/.fvwm/config  --  "4Dwm"-ish: an IRIX / Indigo Magic look for fvwm3
+#
+#  Bold-oblique Helvetica, rose active frames, slate-blue inactive frames,
+#  thick bevelled borders with corner handles, the three IRIX title buttons
+#  (menu bar on the left, small "minimize" square and large "maximize" square
+#  on the right), a Toolchest in the top-left, and a desk pager.
+##############################################################################
+
+#---------------------------------------------------------------------------
+# Environment
+#---------------------------------------------------------------------------
+# Terminal: wezterm when installed, otherwise xterm (checked at launch time).
+#   Term          open a terminal
+#   TermRun cmd   run cmd inside a terminal
+DestroyFunc Term
+AddToFunc   Term
++ I Test (x wezterm) Exec exec wezterm
++ I TestRc (NoMatch) Exec exec xterm
+
+DestroyFunc TermRun
+AddToFunc   TermRun
++ I Test (x wezterm) Exec exec wezterm start -- $*
++ I TestRc (NoMatch) Exec exec xterm -e $*
+
+# Old InfoStore keys survive restarts; clear them so nothing stale lingers.
+InfoStoreRemove terminal
+InfoStoreRemove term_exec
+InfoStoreRemove font_title
+InfoStoreRemove font_menu
+InfoStoreRemove font_small
+SetEnv FVWM_FONT_TITLE "xft:Nimbus Sans:bold:italic:size=10:antialias=True"
+SetEnv FVWM_FONT_MENU  "xft:Nimbus Sans:bold:italic:size=10:antialias=True"
+SetEnv FVWM_FONT_SMALL "xft:Nimbus Sans:bold:italic:size=9:antialias=True"
+
+ImagePath $[FVWM_USERDIR]/icons:+
+DesktopSize 2x2
+DesktopName 0 Desk 1
+EdgeScroll 0 0
+EdgeResistance 450
+EdgeThickness 1
+ClickTime 300
+MoveThreshold 3
+OpaqueMoveSize unlimited
+HideGeometryWindow Never
+
+#---------------------------------------------------------------------------
+# Colours (Indigo Magic palette)
+#
+#   1  inactive frame / title         slate grey-blue
+#   2  active frame / title           IRIX rose
+#   3  menus                          pale grey-blue
+#   4  menu hilight                   raised, a shade lighter
+#   5  menu titles                    rose, like the active frame
+#   6  greyed menu items
+#   7  toolchest / modules            same as inactive frames
+#   8  pager: current desk / page
+#   9  icon titles
+#  10  root / pager background
+#  11  status panel alert (low battery)
+#---------------------------------------------------------------------------
+Colorset 1  fg #1c1c24, bg #9fabb5, hi #cfd8df, sh #5c6873, Plain
+Colorset 2  fg #000000, bg #d2aaa0, hi #f1d6ce, sh #8a6058, Plain
+Colorset 3  fg #000000, bg #b4c0c8, hi #e2e9ee, sh #6c7a84, Plain
+Colorset 4  fg #000000, bg #c7d2d9, hi #eef3f6, sh #6c7a84, Plain
+Colorset 5  fg #000000, bg #d2aaa0, hi #f1d6ce, sh #8a6058, Plain
+Colorset 6  fg #6c7a84, bg #b4c0c8, hi #e2e9ee, sh #6c7a84, Plain
+Colorset 7  fg #000000, bg #a8b4bd, hi #d6dee4, sh #5c6873, Plain
+Colorset 8  fg #000000, bg #d2aaa0, hi #f1d6ce, sh #8a6058, Plain
+Colorset 9  fg #ffffff, bg #3e4d63, hi #6d7d93, sh #222b38, Plain
+Colorset 10 fg #ffffff, bg #56677f, VGradient 200 #6f81a0 #3b4659
+Colorset 11 fg #ffffff, bg #b0483a, hi #d8806f, sh #6a2016, Plain
+
+#---------------------------------------------------------------------------
+# Window decorations
+#---------------------------------------------------------------------------
+Style * Colorset 1, HilightColorset 2
+Style * BorderColorset 1, HilightBorderColorset 2
+Style * Font "$[FVWM_FONT_TITLE]"
+Style * BorderWidth 6, HandleWidth 6, !MWMBorder, DepressableBorder
+Style * MWMButtons, MWMFunctions, MWMDecor, HintOverride
+Style * TitleAtTop, FPLenient
+Style * DecorateTransient, RaiseTransient, StackTransientParent
+Style * ClickToFocus, ClickToFocusPassesClick, ClickToFocusRaises
+Style * MinOverlapPlacement, GrabFocusOff, !UsePPosition
+Style * ResizeOpaque, SnapAttraction 8 SameType Screen
+# Minimized windows: 4Dwm-style bevelled tiles along the bottom-left.
+# Apps that supply an icon keep theirs; others get icons/4dwm-window.svg.
+Style * IconBox 8 -110 -180 -8, IconGrid 8 8, IconFill left bottom
+Style * Icon 4dwm-window.svg, !IconOverride
+Style * IconSize 48 48 48 48
+Style * IconBackgroundColorset 7, IconBackgroundRelief 3, IconBackgroundPadding 4
+Style * IconTitleColorset 9, HilightIconTitleColorset 2, IconTitleRelief 2
+Style * IconFont "$[FVWM_FONT_SMALL]"
+Style * EWMHUseStackingOrderHints
+
+TitleStyle Centered Height 22 -- Raised
+TitleStyle AllActive  Solid #d2aaa0 -- Raised
+TitleStyle AllInactive Solid #9fabb5 -- Raised
+BorderStyle Simple -- !HiddenHandles !NoInset Raised
+
+# Buttons: odd numbers on the left, even numbers on the right (2 rightmost).
+#   1 = window-menu bar   2 = maximize (big square)   4 = minimize (small square)
+ButtonStyle All -- UseTitleStyle Raised
+ButtonStyle 1 Vector 5 22x58@4 22x42@1 78x42@1 78x58@0 22x58@0
+ButtonStyle 2 Vector 5 20x80@4 20x20@1 80x20@1 80x80@0 20x80@0
+AddButtonStyle 2 ToggledActiveUp Vector 5 20x80@4 20x20@0 80x20@0 80x80@1 20x80@1
+AddButtonStyle 2 ToggledInactive Vector 5 20x80@4 20x20@0 80x20@0 80x80@1 20x80@1
+ButtonStyle 4 Vector 5 38x62@4 38x38@1 62x38@1 62x62@0 38x62@0
+
+Style * !Button 3, !Button 5, !Button 6, !Button 7, !Button 8, !Button 9, !Button 0
+
+#---------------------------------------------------------------------------
+# Per-application styles
+#---------------------------------------------------------------------------
+Style Fvwm*        !Title, !Handles, BorderWidth 3, Sticky, WindowListSkip, \
+                   CirculateSkip, !Iconifiable, StaysOnBottom, FixedSize
+Style Toolchest    Title, Handles, BorderWidth 4, HandleWidth 4, StaysOnTop, \
+                   !Button 2, !Button 4, FixedSize
+Style FvwmIdent    Title, Handles, !Sticky, !StaysOnBottom, !WindowListSkip, \
+                   !FixedSize, BorderWidth 6
+Style StatusPanel  !Title, !Handles, BorderWidth 3, Sticky, WindowListSkip, \
+                   CirculateSkip, !Iconifiable, StaysOnBottom, FixedSize
+Style xclock       !Title, BorderWidth 3, Sticky, WindowListSkip, StaysOnBottom
+# IRIX-style icons for common apps (matched on window class).
+Style xterm                  Icon 4dwm-terminal.svg, IconOverride
+Style org.wezfurlong.wezterm Icon 4dwm-terminal.svg, IconOverride
+Style Xfce4-terminal         Icon 4dwm-terminal.svg, IconOverride
+Style firefox-esr            Icon 4dwm-browser.svg,  IconOverride
+Style Firefox*               Icon 4dwm-browser.svg,  IconOverride
+Style Mousepad               Icon 4dwm-editor.svg,   IconOverride
+Style Thunar                 Icon 4dwm-folder.svg,   IconOverride
+Style Atril                  Icon 4dwm-document.svg, IconOverride
+Style libreoffice*           Icon 4dwm-document.svg, IconOverride
+
+#---------------------------------------------------------------------------
+# Menus (bold-oblique, raised hilight, rose titles -- 4Dwm style)
+#---------------------------------------------------------------------------
+MenuStyle * MenuColorset 3, ActiveColorset 4, GreyedColorset 6, TitleColorset 5
+MenuStyle * Font "$[FVWM_FONT_MENU]"
+MenuStyle * Hilight3DThick, HilightBack, HilightTitleBack, BorderWidth 2
+MenuStyle * SeparatorsLong, TrianglesRelief, PopupOffset -4 100
+MenuStyle * TitleWarpOff, PopupDelayed, PopupDelay 150
+MenuStyle * ItemFormat "%|%4.1s%3.1i%l%16l%2.4>%|"
+MenuStyle * VerticalItemSpacing 3 3, VerticalTitleSpacing 4 4
+
+#---------------------------------------------------------------------------
+# Functions
+#---------------------------------------------------------------------------
+DestroyFunc StartFunction
+AddToFunc   StartFunction
++ I Exec exec xrdb -merge $[FVWM_USERDIR]/Xresources
++ I Exec exec xsetroot -cursor_name left_ptr
++ I Exec exec fvwm-root -r $[FVWM_USERDIR]/irix-bg.svg
++ I Module FvwmButtons Toolchest
++ I Module FvwmPager 0 0
++ I Module FvwmMFL
++ I Module FvwmButtons StatusPanel
+# Password dialogs for admin actions (mounting disks, system settings)
++ I Test (Init) Exec exec /usr/libexec/polkit-mate-authentication-agent-1
+# Lock after 10 idle minutes and before suspend (started once per login).
++ I Test (Init) Exec exec xset s 600 600
++ I Test (Init) Exec exec xss-lock --transfer-sleep-lock -- python3 -I $[FVWM_USERDIR]/scripts/netctl.py lock
++ I Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py daemon
+
+DestroyFunc SnapLeft
+AddToFunc   SnapLeft
++ I ThisWindow (Maximized) Maximize False
++ I ResizeMoveMaximize 50 100 0 0
+
+DestroyFunc SnapRight
+AddToFunc   SnapRight
++ I ThisWindow (Maximized) Maximize False
++ I ResizeMoveMaximize 50 100 50 0
+
+DestroyFunc SnapFull
+AddToFunc   SnapFull
++ I ThisWindow (Maximized) Maximize False
++ I Maximize True 100 100
+
+# Status panel / system menus: scripts/netctl.py.
+# One long-running helper (netctl.py daemon) keeps the panel current and
+# reports back over FvwmMFL, so a slow nmcli/bluetoothctl can never freeze
+# the window manager. StatusUpdate asks it for an immediate refresh. The
+# menu builders use PipeRead, but only run when you open that menu.
+DestroyFunc StatusUpdate
+AddToFunc   StatusUpdate
++ I Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py refresh
+
+DestroyFunc VolumeMenuBuild
+AddToFunc   VolumeMenuBuild
++ I PipeRead 'python3 -I $[FVWM_USERDIR]/scripts/netctl.py vol-menu'
+
+DestroyFunc WifiMenuBuild
+AddToFunc   WifiMenuBuild
++ I PipeRead 'python3 -I $[FVWM_USERDIR]/scripts/netctl.py wifi-menu'
+
+DestroyFunc BluetoothMenuBuild
+AddToFunc   BluetoothMenuBuild
++ I PipeRead 'python3 -I $[FVWM_USERDIR]/scripts/netctl.py bt-menu'
+
+DestroyFunc PowerMenuBuild
+AddToFunc   PowerMenuBuild
++ I PipeRead 'python3 -I $[FVWM_USERDIR]/scripts/netctl.py power-menu'
+
+DestroyFunc RestartFunction
+AddToFunc   RestartFunction
++ I Nop
+
+DestroyFunc Move-or-Raise
+AddToFunc   Move-or-Raise
++ I Raise
++ M Move
++ D Maximize
+
+DestroyFunc Resize-or-Raise
+AddToFunc   Resize-or-Raise
++ I Raise
++ M Resize
++ D Lower
+
+DestroyFunc Iconify-and-Deiconify
+AddToFunc   Iconify-and-Deiconify
++ I Iconify off
++ I Raise
++ I Focus
+
+DestroyFunc Icon-Click
+AddToFunc   Icon-Click
++ M Move
++ D Iconify-and-Deiconify
++ C Raise
+
+DestroyFunc Focus-Raise
+AddToFunc   Focus-Raise
++ I Iconify off
++ I Focus
++ I Raise
++ I WarpToWindow 50 10
+
+#---------------------------------------------------------------------------
+# Mouse
+#   Context: R root, W window, T title, S sides, F corners, I icon, 0-9 buttons
+#---------------------------------------------------------------------------
+Mouse 1 R   A Menu MenuDesktop
+Mouse 2 R   A WindowList NoGeometry, CurrentDesk
+Mouse 3 R   A Menu MenuWindowOps
+
+# 4Dwm window menu button: click for the menu, double-click to close.
+Mouse 1 1   A Menu MenuWindowOps Close
+Mouse 3 1   A Menu MenuWindowOps
+Mouse 1 2   A Maximize 100 100
+Mouse 2 2   A Maximize 0 100
+Mouse 3 2   A Maximize 100 0
+Mouse 0 4   A Iconify
+
+Mouse 1 T   A Move-or-Raise
+Mouse 2 T   A Lower
+Mouse 3 T   A Menu MenuWindowOps
+Mouse 1 SF  A Resize-or-Raise
+Mouse 2 SF  A Move-or-Raise
+Mouse 3 SF  A Menu MenuWindowOps
+
+Mouse 1 I   A Icon-Click
+Mouse 3 I   A Menu MenuWindowOps
+
+# Alt-drag anywhere in a window
+Mouse 1 W   M Move
+Mouse 3 W   M Resize
+
+#---------------------------------------------------------------------------
+# Keys
+#---------------------------------------------------------------------------
+Key Tab     A   M   WindowList Root c c NoGeometry, CurrentDesk, SelectOnRelease Meta_L
+Key Escape  A   M   Menu MenuDesktop
+Key F4      WTSF M  Close
+Key F9      WTSF M  Iconify
+Key F10     WTSF M  Maximize 100 100
+# Super+Space: search and launch applications (rofi); Super+Tab: find a window
+Key space   A   4   Exec exec rofi -show drun
+Key Tab     A   4   Exec exec rofi -show window
+
+# Super (Mod4): snap left / right half, maximize, restore
+Key Left    WTSF 4  SnapLeft
+Key Right   WTSF 4  SnapRight
+Key Up      WTSF 4  SnapFull
+Key Down    WTSF 4  Maximize False
+
+# Laptop keys
+Key XF86AudioRaiseVolume  A  N  Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py vol up
+Key XF86AudioLowerVolume  A  N  Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py vol down
+Key XF86AudioMute         A  N  Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py vol mute
+Key XF86MonBrightnessUp   A  N  Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py bright up
+Key XF86MonBrightnessDown A  N  Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py bright down
+Key l       A   4   Exec exec loginctl lock-session
+
+Key Return  A   CM  Term
+Key Left    A   CM  GotoPage -1p 0p
+Key Right   A   CM  GotoPage +1p 0p
+Key Up      A   CM  GotoPage 0p -1p
+Key Down    A   CM  GotoPage 0p +1p
+
+#---------------------------------------------------------------------------
+# Menus
+#---------------------------------------------------------------------------
+DestroyMenu MenuDesktop
+AddToMenu   MenuDesktop "Desktop" Title
++ "&Open Unix Shell"         Term
++ ""                         Nop
++ "&Applications"            Popup MenuApps
++ "&Windows"                 WindowList NoGeometry
++ "&Desks"                   Popup MenuDesks
++ ""                         Nop
++ "&Customize"               Popup MenuCustomize
++ ""                         Nop
++ "&Restart 4Dwm"            Restart
++ "&Log Out"                 Popup MenuQuit
+
+DestroyMenu MenuSelected
+AddToMenu   MenuSelected "Selected" Title
++ "Identify a Window"        Pick Module FvwmIdent
++ "Raise"                    Pick Raise
++ "Lower"                    Pick Lower
++ "Minimize"                 Pick Iconify
++ "Maximize"                 Pick Maximize 100 100
++ "Close"                    Pick Close
++ "Kill"                     Pick Destroy
+
+DestroyMenu MenuFind
+AddToMenu   MenuFind "Find" Title
++ "Find an Application..."   Exec exec rofi -show drun
++ "Find a Window..."         WindowList NoGeometry
++ "All Desks..."             WindowList NoGeometry, NoDeskSort
++ "Minimized Windows..."     WindowList NoGeometry, OnlyIcons
+
+DestroyMenu MenuSystem
+AddToMenu   MenuSystem "System" Title
++ "System Monitor"           TermRun top
++ "Disk Usage"               TermRun sh -c "df -h; read x"
++ "Clock"                    Exec exec xclock -geometry 120x120-8+8
++ ""                         Nop
++ "Lock Screen"              Exec exec loginctl lock-session
+
+DestroyMenu MenuHelp
+AddToMenu   MenuHelp "Help" Title
++ "fvwm3 Manual"             TermRun man fvwm3
++ "fvwm3 Commands"           TermRun man fvwm3commands
++ "About this Desktop"       Exec exec xmessage -center "4Dwm-ish IRIX look for fvwm3 $[version.num]"
+
+DestroyMenu MenuApps
+AddToMenu   MenuApps "Applications" Title
++ "Terminal"                 Term
++ "Editor"                   TermRun sh -c "$${EDITOR:-vi}"
++ "Web Browser"              Exec exec x-www-browser
++ "File Manager"             Exec exec x-file-manager
++ "Calculator"               Exec exec xcalc
+
+DestroyMenu MenuDesks
+AddToMenu   MenuDesks "Desks" Title
++ "Desk 1"                   GotoPage 0 0
++ "Desk 2"                   GotoPage 1 0
++ "Desk 3"                   GotoPage 0 1
++ "Desk 4"                   GotoPage 1 1
+
+DestroyMenu MenuCustomize
+AddToMenu   MenuCustomize "Customize" Title
++ "Background: Indigo Magic" Exec exec fvwm-root -r $[FVWM_USERDIR]/irix-bg.svg
++ "Background: Indigo Flat"  Exec exec xsetroot -solid "#56677f"
++ "Background: Slate"        Exec exec xsetroot -solid "#4a5560"
++ "Background: Teal"         Exec exec xsetroot -solid "#3f6c70"
++ "Background: Octane Blue"  Exec exec xsetroot -solid "#2b3d6a"
++ "Background: Weave"        Exec exec xsetroot -mod 4 4 -fg "#5e7090" -bg "#4c5c78"
++ ""                         Nop
++ "Reload Config"            Restart
+
+DestroyMenu MenuQuit
+AddToMenu   MenuQuit "Really log out?" Title
++ "Yes, Log Out"             Quit
++ "No"                       Nop
+
+# Rebuilt from live data every time they open (see the *MenuBuild functions).
+DestroyMenu MenuWifi
+AddToMenu   MenuWifi DynamicPopupAction WifiMenuBuild
+DestroyMenu MenuBluetooth
+AddToMenu   MenuBluetooth DynamicPopupAction BluetoothMenuBuild
+DestroyMenu MenuPower
+AddToMenu   MenuPower DynamicPopupAction PowerMenuBuild
+DestroyMenu MenuVolume
+AddToMenu   MenuVolume DynamicPopupAction VolumeMenuBuild
+
+DestroyMenu MenuWindowOps
+AddToMenu   MenuWindowOps
++ "&Restore"                 Iconify off
++ "&Move"                    Move
++ "&Size"                    Resize
++ "Mi&nimize"                Iconify
++ "Ma&ximize"                Maximize 100 100
++ "&Raise"                   Raise
++ "&Lower"                   Lower
++ ""                         Nop
++ "Stick&y"                  Stick
++ "&Identify"                Module FvwmIdent
++ ""                         Nop
++ "&Close"                   Close
++ "&Kill"                    Destroy
+
+#---------------------------------------------------------------------------
+# Toolchest (top-left, like IRIX)
+#---------------------------------------------------------------------------
+DestroyModuleConfig Toolchest: *
+*Toolchest: Geometry 120x150+0+0
+*Toolchest: Colorset 7
+*Toolchest: ActiveColorset 2
+*Toolchest: PressColorset 2
+*Toolchest: Font $[FVWM_FONT_MENU]
+*Toolchest: Rows 5
+*Toolchest: Columns 1
+*Toolchest: Frame 2
+*Toolchest: Padding 6 2
+*Toolchest: (Title "Desktop",  Action Menu MenuDesktop  Rectangle $widthx$height+$left+$top 100 0)
+*Toolchest: (Title "Selected", Action Menu MenuSelected Rectangle $widthx$height+$left+$top 100 0)
+*Toolchest: (Title "Find",     Action Menu MenuFind     Rectangle $widthx$height+$left+$top 100 0)
+*Toolchest: (Title "System",   Action Menu MenuSystem   Rectangle $widthx$height+$left+$top 100 0)
+*Toolchest: (Title "Help",     Action Menu MenuHelp     Rectangle $widthx$height+$left+$top 100 0)
+
+#---------------------------------------------------------------------------
+# Status panel (battery / Wi-Fi / Bluetooth), stacked on top of the pager.
+# Titles are filled in by StatusUpdate; click a row for its menu.
+#---------------------------------------------------------------------------
+DestroyModuleConfig StatusPanel: *
+*StatusPanel: Geometry 160x110-0-126
+*StatusPanel: Colorset 7
+*StatusPanel: ActiveColorset 4
+*StatusPanel: PressColorset 2
+*StatusPanel: Font $[FVWM_FONT_SMALL]
+*StatusPanel: Rows 5
+*StatusPanel: Columns 1
+*StatusPanel: Frame 1
+*StatusPanel: Padding 6 0
+*StatusPanel: (Id bat,  Title (Left) "Battery", Action Menu MenuPower)
+*StatusPanel: (Id wifi, Title (Left) "Wi-Fi",   Action Menu MenuWifi)
+*StatusPanel: (Id bt,   Title (Left) "Bluetooth", Action Menu MenuBluetooth)
+*StatusPanel: (Id vol,  Title (Left) "Volume", Action (Mouse 1) Menu MenuVolume, \
+               Action (Mouse 3) Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py vol mute, \
+               Action (Mouse 4) Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py vol up, \
+               Action (Mouse 5) Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py vol down)
+*StatusPanel: (Id clock, Title (Left) "Clock", Action Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py calendar)
+
+#---------------------------------------------------------------------------
+# Desks overview (pager, bottom-right)
+#---------------------------------------------------------------------------
+DestroyModuleConfig FvwmPager: *
+*FvwmPager: Geometry 160x120-0-0
+*FvwmPager: Colorset * 10
+*FvwmPager: HilightColorset * 8
+*FvwmPager: WindowColorsets 1 2
+*FvwmPager: Font none
+*FvwmPager: SmallFont $[FVWM_FONT_SMALL]
+*FvwmPager: Balloons All
+*FvwmPager: BalloonColorset * 3
+*FvwmPager: BalloonFont $[FVWM_FONT_SMALL]
+*FvwmPager: UseSkipList
+*FvwmPager: SolidSeparators
+
+#---------------------------------------------------------------------------
+# FvwmIdent
+#---------------------------------------------------------------------------
+DestroyModuleConfig FvwmIdent: *
+*FvwmIdent: Colorset 3
+*FvwmIdent: Font $[FVWM_FONT_MENU]
