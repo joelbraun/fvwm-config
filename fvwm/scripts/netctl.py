@@ -43,7 +43,9 @@ NETCTL = f"Exec exec python3 -I {ME}"
 RUNDIR = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/fvwm-{os.getuid()}"
 os.makedirs(RUNDIR, exist_ok=True)
 
-# Battery alarms (percent, while discharging)
+POWER_SUPPLY = "/sys/class/power_supply"
+
+# Battery alarms (percent of all batteries together, while discharging)
 BAT_WARN, BAT_CRIT, BAT_SUSPEND = 10, 5, 3
 # Still at or below BAT_SUSPEND after waking up: suspend again after this
 # many seconds awake (monotonic time doesn't count time spent suspended).
@@ -126,25 +128,60 @@ def error(text):
 
 
 # ---------------------------------------------------------------- battery
-def battery():
-    base = "/sys/class/power_supply"
-    bat = None; ac = None
+def supply_attr(dev, name):
+    """One sysfs power-supply attribute, or "" if missing or unreadable."""
     try:
-        for d in sorted(os.listdir(base)):
-            t = open(f"{base}/{d}/type").read().strip()
-            if t == "Battery" and bat is None:
-                bat = d
-            elif t == "Mains":
-                ac = open(f"{base}/{d}/online").read().strip() == "1"
+        with open(f"{POWER_SUPPLY}/{dev}/{name}") as f:
+            return f.read().strip()
     except OSError:
-        pass
-    if bat is None:
-        return None
-    rd = lambda f: open(f"{base}/{bat}/{f}").read().strip()
+        return ""
+
+
+def battery_charge(dev, kind):
+    """(now, full) in the units of `kind` ("energy" or "charge"), or None."""
     try:
-        return {"pct": int(rd("capacity")), "status": rd("status"), "ac": ac}
-    except (OSError, ValueError):
+        now = int(supply_attr(dev, f"{kind}_now"))
+        full = int(supply_attr(dev, f"{kind}_full"))
+    except ValueError:
         return None
+    return (now, full) if full > 0 else None
+
+
+def battery():
+    """Combined state of the machine's own batteries, or None without one.
+
+    A ThinkPad can have two (main plus UltraBay or slice), so the percentage
+    covers all of them, weighted by size. Mice, headsets and other peripherals
+    report scope "Device" and are ignored.
+    """
+    try:
+        devs = sorted(os.listdir(POWER_SUPPLY))
+    except OSError:
+        return None
+    bats, ac = [], None
+    for d in devs:
+        kind = supply_attr(d, "type")
+        if kind == "Mains":
+            ac = bool(ac) or supply_attr(d, "online") == "1"
+        elif kind == "Battery" and supply_attr(d, "scope") != "Device":
+            try:
+                bats.append({"name": d, "pct": int(supply_attr(d, "capacity")),
+                             "status": supply_attr(d, "status")})
+            except ValueError:
+                pass  # empty bay, or no charge reading
+    if not bats:
+        return None
+    pct = round(sum(b["pct"] for b in bats) / len(bats))
+    if len(bats) > 1:
+        for kind in ("energy", "charge"):
+            sizes = [battery_charge(b["name"], kind) for b in bats]
+            if all(sizes):
+                pct = min(100, round(100 * sum(n for n, _ in sizes) / sum(f for _, f in sizes)))
+                break
+    # The idle one of two batteries reports "Unknown" or "Not charging".
+    states = [b["status"] for b in bats]
+    status = next((s for s in ("Charging", "Discharging") if s in states), states[0])
+    return {"pct": pct, "status": status, "ac": ac, "bats": bats}
 
 
 def battery_text(b):
@@ -513,13 +550,18 @@ def power_menu():
     b = battery()
     if b:
         p.append(f'+ "Charge\t{b["pct"]}%%" Nop')
+        if len(b["bats"]) > 1:
+            for x in b["bats"]:
+                p.append(f'+ "   {label(x["name"])}\t{x["pct"]}%%" Nop')
         p.append(f'+ "State\t{label(b["status"])}" Nop')
         p.append(f'+ "Power source\t{"AC adapter" if b["ac"] else "battery"}" Nop')
         if shutil.which("upower"):
             _, dev, _ = run("upower", "-e")
             bats = [d for d in dev.splitlines() if "BAT" in d]
             if bats:
-                _, info, _ = run("upower", "-i", bats[0])
+                # DisplayDevice is upower's own total over several batteries
+                which = bats[0] if len(bats) == 1 else "/org/freedesktop/UPower/devices/DisplayDevice"
+                _, info, _ = run("upower", "-i", which)
                 for line in info.splitlines():
                     k, _, v = line.strip().partition(":")
                     if k in ("time to empty", "time to full"):

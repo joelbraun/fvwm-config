@@ -4,6 +4,8 @@ An IRIX / Indigo Magic (4Dwm) look for **fvwm3**: rose and slate bevelled frames
 bold-oblique Helvetica (Nimbus Sans), the three IRIX title buttons, a Toolchest,
 a desk pager, a gradient desktop, and a Super+Space app launcher (rofi).
 
+![The desktop at 1024x768: Toolchest with its Desktop menu open, terminals, a calculator and the pager](docs/screenshot.png)
+
 ## Install
 
 ```sh
@@ -20,6 +22,8 @@ Dependencies (Debian/Ubuntu), before `install.sh`:
 sudo ./deps.sh --wezterm   # everything, including wezterm from its own apt repo
 sudo ./deps.sh             # everything except wezterm (terminals fall back to xterm)
 ```
+
+Tested with fvwm3 1.0.6a (Ubuntu 24.04).
 
 Then log into an **FVWM3** session (or restart fvwm from the desktop menu).
 
@@ -61,7 +65,8 @@ Above the pager (bottom-right): battery, Wi-Fi, Bluetooth, volume and a clock (c
 three-month calendar), updated
 by one small background helper that wakes on :00 and :30 and only redraws what changed.
 The battery row turns red below 10%; you get alerts at 10% and 5%,
-and the machine locks and suspends at 3%.
+and the machine locks and suspends at 3%. With two batteries (say, main plus UltraBay)
+these are percentages of both together, and the Power menu lists each one.
 Click a row for its menu. Wi-Fi lists nearby networks to join (new secured networks
 prompt for a password via rofi); Bluetooth toggles power and connects paired devices;
 Volume has levels, mute and the mixer (scroll on the row to adjust, right-click to
@@ -84,5 +89,6 @@ stack is ~85 MB and the panel helper uses ~0.2% of one core. Two tips:
 - Quote xft font names that contain spaces in `Style` / `MenuStyle`, or they get cut off.
 - `InfoStore` values survive `Restart` and override the config, so this uses `SetEnv` and functions.
 - `!StaysOnBottom` after `StaysOnTop` cancels it.
+- `FvwmMFL` sets `FVWMMFL_SOCKET` a moment after it starts, so helpers that need it are launched with `Schedule`.
 - FvwmMFL clients must read the greeting before sending, or commands are dropped.
 - An open menu grabs input; commands sent via FvwmCommand queue until it closes.

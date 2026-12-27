@@ -82,7 +82,7 @@ Style * MWMButtons, MWMFunctions, MWMDecor, HintOverride
 Style * TitleAtTop, FPLenient
 Style * DecorateTransient, RaiseTransient, StackTransientParent
 Style * ClickToFocus, ClickToFocusPassesClick, ClickToFocusRaises
-Style * MinOverlapPlacement, GrabFocusOff, !UsePPosition
+Style * MinOverlapPlacement, GrabFocus, !UsePPosition
 Style * ResizeOpaque, SnapAttraction 8 SameType Screen
 # Minimized windows: 4Dwm-style bevelled tiles along the bottom-left.
 # Apps that supply an icon keep theirs; others get icons/4dwm-window.svg.
@@ -114,13 +114,14 @@ Style * !Button 3, !Button 5, !Button 6, !Button 7, !Button 8, !Button 9, !Butto
 # Per-application styles
 #---------------------------------------------------------------------------
 Style Fvwm*        !Title, !Handles, BorderWidth 3, Sticky, WindowListSkip, \
-                   CirculateSkip, !Iconifiable, StaysOnBottom, FixedSize
-Style Toolchest    Title, Handles, BorderWidth 4, HandleWidth 4, StaysOnTop, \
-                   !Button 2, !Button 4, FixedSize
+                   CirculateSkip, !Iconifiable, StaysOnBottom, FixedSize, GrabFocusOff
+# Not StaysOnTop: it would cover the corner of maximized and snapped windows.
+Style Toolchest    Title, Handles, BorderWidth 4, HandleWidth 4, \
+                   !Button 2, !Button 4, FixedSize, GrabFocusOff
 Style FvwmIdent    Title, Handles, !Sticky, !StaysOnBottom, !WindowListSkip, \
-                   !FixedSize, BorderWidth 6
+                   !FixedSize, GrabFocus, BorderWidth 6
 Style StatusPanel  !Title, !Handles, BorderWidth 3, Sticky, WindowListSkip, \
-                   CirculateSkip, !Iconifiable, StaysOnBottom, FixedSize
+                   CirculateSkip, !Iconifiable, StaysOnBottom, FixedSize, GrabFocusOff
 Style xclock       !Title, BorderWidth 3, Sticky, WindowListSkip, StaysOnBottom
 # IRIX-style icons for common apps (matched on window class).
 Style xterm                  Icon 4dwm-terminal.svg, IconOverride
@@ -161,17 +162,20 @@ AddToFunc   StartFunction
 # Lock after 10 idle minutes and before suspend (started once per login).
 + I Test (Init) Exec exec xset s 600 600
 + I Test (Init) Exec exec xss-lock --transfer-sleep-lock -- python3 -I $[FVWM_USERDIR]/scripts/netctl.py lock
-+ I Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py daemon
+# Delayed: FvwmMFL sets FVWMMFL_SOCKET shortly after it starts, and a helper
+# launched before that (seen on fvwm3 1.0.6a) could never reach fvwm.
++ I Schedule 1000 Exec exec python3 -I $[FVWM_USERDIR]/scripts/netctl.py daemon
 
+# "frame" makes the sizes include the border and title, so snapped windows fit.
 DestroyFunc SnapLeft
 AddToFunc   SnapLeft
 + I ThisWindow (Maximized) Maximize False
-+ I ResizeMoveMaximize 50 100 0 0
++ I ResizeMoveMaximize frame 50 100 0 0
 
 DestroyFunc SnapRight
 AddToFunc   SnapRight
 + I ThisWindow (Maximized) Maximize False
-+ I ResizeMoveMaximize 50 100 50 0
++ I ResizeMoveMaximize frame 50 100 50 0
 
 DestroyFunc SnapFull
 AddToFunc   SnapFull
