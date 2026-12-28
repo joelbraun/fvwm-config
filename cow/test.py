@@ -1,0 +1,227 @@
+import asyncio
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+import bench
+import screenshot
+import start
+import status
+from status import net
+
+place = runpy.run_path(str(Path(__file__).with_name("install")))["place"]
+
+
+class Desktop(unittest.TestCase):
+    def test_gdm_wayland_entry(self):
+        from gi.repository import GLib
+        desktop = GLib.KeyFile.new()
+        desktop.load_from_file(str(start.ROOT / "indigo-cow.desktop"), 0)
+        command = desktop.get_string("Desktop Entry", "Exec")
+        # Fedora GDM 51.2 wraps Exec in double quotes, then the worker
+        # and gdm-wayland-session each parse a command line.
+        program = f'/usr/libexec/gdm-wayland-session --handle-registration "{command}"'
+        worker = GLib.shell_parse_argv(program)[1]
+        self.assertEqual(len(worker[2:]), 1, worker)
+        with tempfile.TemporaryDirectory(prefix="login test ") as home:
+            launcher = Path(home, ".local/bin/indigo-session")
+            launcher.parent.mkdir(parents=True)
+            launcher.write_text("#!/bin/sh\necho launched\n")
+            launcher.chmod(0o755)
+            for line in (worker[2], command):
+                args = GLib.shell_parse_argv(line)[1]
+                result = subprocess.check_output(args, env={"HOME":home}, text=True)
+                self.assertEqual(result.strip(), "launched")
+
+    def test_login_upgrade(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "indigo-cow.desktop")
+            path.write_text("original")
+            place(path, True, False)
+            state = path.with_name("." + path.name + ".indigo-backup")
+            for file in (path, state / "installed"):
+                file.write_text("old managed entry")
+            place(path, True, False)
+            self.assertEqual(path.read_bytes(), (start.ROOT / path.name).read_bytes())
+            place(path, True, False)
+            place(path, True, True)
+            self.assertEqual(path.read_text(), "original")
+
+    def test_display_preference(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp}, clear=True), \
+                patch.object(start, "TEST", None), patch.object(start, "LARGE", True):
+            self.assertFalse(start.use_large_profile())
+            start.preference().parent.mkdir()
+            start.preference().write_text("sharp\n")
+            self.assertTrue(start.use_large_profile())
+            start.modules(Path(tmp))
+            self.assertIn("200 height 140", Path(tmp, "dock").read_text())
+            self.assertIn("cell 150 38", Path(tmp, "toolchest").read_text())
+            self.assertIn("Italic 14", Path(tmp, "launcher.rasi").read_text())
+            os.environ["INDIGO_SCALE"] = "1.25"
+            self.assertFalse(start.use_large_profile())
+
+    def test_delayed_panel(self):
+        panel = dict(name="eDP-1", enabled=True, modes=[dict(current=True)], scale=1.25)
+        states = [[], [panel | {"modes": []}], [panel | {"scale": 1}], [panel]]
+        with patch.object(start.subprocess, "check_output", side_effect=map(json.dumps, states)), \
+                patch.object(start.time, "sleep") as sleep:
+            self.assertEqual(start.output("eDP-1", 1.25), panel)
+            self.assertEqual(sleep.call_count, 3)
+
+    def test_rollback(self):
+        for system in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp, "dest")
+                path.write_text("original")
+                place(path, system, False)
+                place(path, system, False)
+                place(path, system, True)
+                self.assertEqual(path.read_text(), "original")
+                place(path, system, False)
+                path.unlink()
+                path.write_text("edited")
+                with self.assertRaises(SystemExit):
+                    place(path, system, True)
+                self.assertEqual(path.read_text(), "edited")
+                self.assertEqual((path.parent / ".dest.indigo-backup/previous").read_text(), "original")
+
+    def test_shared_values(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(net, "POWER_SUPPLY", tmp):
+            for name, now, full, scope in [("BAT0", 1, 10, "System"), ("BAT1", 18, 30, "System"),
+                                           ("mouse", 90, 100, "Device")]:
+                folder = Path(tmp, name)
+                folder.mkdir()
+                for key, value in dict(capacity=round(100*now/full), status="Discharging",
+                                       energy_now=now, energy_full=full, type="Battery", scope=scope).items():
+                    (folder / key).write_text(str(value))
+            b = net.battery()
+            self.assertEqual([p["pct"] for p in b["bats"]], [10,60])
+            self.assertEqual(b["pct"], 48)
+            self.assertEqual(net.battery_text(b), "Battery  48%")
+            rows = {"bat": 'Title "Battery  48%"', "wifi": "unchanged"}
+            self.assertEqual(net.panel_cmds(rows, {"wifi": "unchanged"}),
+                             ['SendToModule StatusPanel ChangeButton bat Title "Battery  48%"'])
+            self.assertEqual(net.terse(r'wlan:demo\:guest'), ["wlan", "demo:guest"])
+
+    def test_indicators(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, INDIGO_RUN=tmp), \
+                patch.object(net, "run") as run, patch.object(net, "vol") as vol, \
+                patch.object(net, "bright") as bright, patch.object(net, "brightness", return_value=31), \
+                patch.object(net, "volume", side_effect=[(70,False),(70,True),(70,False),None]):
+            for action, heading in [("up", "Volume"), ("mute", "Muted"), ("mute", "Unmuted")]:
+                status.media("vol", action)
+                vol.assert_called_with(action, None)
+                args = run.call_args.args
+                self.assertEqual(args[:-1], ("moocow","notify","-c","-n","IndigoMedia","-t","1400"))
+                self.assertTrue(args[-1].startswith(heading + "   70%"))
+                self.assertEqual(args[-1].count("■"), 14)
+            status.media("vol", "down")
+            self.assertEqual(run.call_args.args[-1], "Volume unavailable")
+            status.media("bright", "set", 30)
+            bright.assert_called_once_with("set", 30)
+            self.assertTrue(run.call_args.args[-1].startswith("Brightness   31%"))
+            self.assertEqual(status.indicator("Volume", 125).count("■"), 20)
+            self.assertEqual(status.indicator("Brightness", 0).count("□"), 20)
+
+    def test_region_capture(self):
+        png = b"\x89PNG\r\n\x1a\nfixture"
+        with patch.object(subprocess, "run") as run, patch.object(subprocess, "check_output", return_value=png) as grim, \
+                patch.object(screenshot, "save", return_value=Path("/Pictures/Screenshots/test.png")) as save:
+            run.return_value = subprocess.CompletedProcess(["slurp"], 1, "")
+            self.assertIsNone(screenshot.capture("region"))
+            grim.assert_not_called()
+            save.assert_not_called()
+            run.return_value = subprocess.CompletedProcess(["slurp"], 0, "-40,20 300x200\n")
+            screenshot.capture("region")
+            grim.assert_called_once_with(["grim", "-g", "-40,20 300x200", "-"], timeout=10)
+            save.assert_called_once_with(png)
+            screenshot.capture("region-copy")
+            run.assert_called_with(["wl-copy", "--type", "image/png"], input=png, check=True, timeout=5)
+            save.assert_called_once()
+
+    def test_screenshot_destinations(self):
+        png = b"\x89PNG\r\n\x1a\nfixture"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(screenshot.shutil, "which", return_value=None), \
+                patch.object(Path, "home", return_value=Path(tmp)), \
+                patch.object(subprocess, "check_output", return_value=png), patch.object(subprocess, "run") as run:
+            screenshot.capture("copy")
+            run.assert_called_once_with(["wl-copy", "--type", "image/png"], input=png, check=True, timeout=5)
+            self.assertFalse(list(Path(tmp).iterdir()))
+            screenshot.capture("save")
+            [saved] = Path(tmp, "Pictures/Screenshots").glob("*.png")
+            self.assertEqual(saved.read_bytes(), png)
+            self.assertEqual(run.call_count, 1)
+
+    def test_thresholds(self):
+        alarm = status.Alarm()
+        sleep, warnings = Mock(return_value=True), []
+        def check(pct, now, state="Discharging", ac=False):
+            alarm.check(dict(ac=ac, status=state, pct=pct), now, warnings.append, sleep)
+        for i, p in enumerate((11,10,10,9,5,4,3,2)):
+            check(p, i)
+        self.assertEqual(len(warnings), 3)
+        sleep.assert_called_once()
+        check(2, 126)
+        self.assertEqual(sleep.call_count, 2)
+        check(1, 320, ac=True)
+        check(1, 330, "Charging")
+        check(1, 340, "Unknown")
+        self.assertEqual(sleep.call_count, 2)
+        check(10, 350)
+        self.assertEqual(len(warnings), 5)
+
+    def test_suspend_gate(self):
+        with patch.object(status, "TEST", False), patch.object(status.socket, "socket") as sock, \
+                patch.object(net, "run", return_value=(0,"","")) as run, patch.dict(os.environ, INDIGO_RUN="/test"):
+            client = sock.return_value.__enter__.return_value
+            client.recv.return_value = b""
+            self.assertFalse(status.lock(True))
+            run.assert_not_called()
+            client.recv.return_value = b"locked\n"
+            self.assertTrue(status.lock(True))
+            run.assert_called_once_with("systemctl","suspend",timeout=30)
+
+    def test_ready_fd(self):
+        async def test():
+            child = Mock(returncode=None)
+            child.stdout.readline = AsyncMock(side_effect=[b"", b"\n"])
+            with patch.object(start, "spawn", AsyncMock(return_value=child)) as spawn:
+                locker = start.Locker()
+                self.assertFalse(await locker.lock())
+                self.assertEqual(await asyncio.gather(locker.lock(),locker.lock()), [True,True])
+                self.assertEqual(spawn.await_count,2)
+        asyncio.run(test())
+
+    def test_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(net, "RUNDIR", tmp):
+            secret = "fixture-secret"
+            def nm(*args, **kwargs):
+                self.assertNotIn(secret, repr((args, kwargs)))
+                if "passwd-file" in args:
+                    f = Path(args[-1])
+                    self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+                    self.assertIn(secret, f.read_text())
+                return 0, "(" + "a"*36 + ")", ""
+            with patch.object(net, "run", side_effect=nm) as run:
+                net.wifi_join_secured("fixture", "WPA2", secret)
+                self.assertEqual(run.call_count,2)
+                self.assertFalse(list(Path(tmp).iterdir()))
+
+    def test_benchmark(self):
+        rows = [dict(seconds=i*30, awake=i*30, raw=[100], packs=["A"], Wh=40-i*.04) for i in range(61)]
+        self.assertAlmostEqual(bench.watts(rows),4.8)
+        for change in [dict(Wh=42), dict(raw=[98]), dict(seconds=8100), dict(awake=5), dict(packs=["B"])]:
+            with self.assertRaises(ValueError):
+                bench.watts(rows[:1]+[rows[1]|change]+rows[2:])
+        with self.assertRaises(ValueError):
+            bench.watts([row|dict(Wh=40) for row in rows])
+
+
+if __name__ == "__main__":
+    unittest.main()

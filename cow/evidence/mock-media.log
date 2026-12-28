@@ -1,0 +1,21 @@
+pactl subscribe
+pactl get-sink-volume @DEFAULT_SINK@
+pactl get-sink-mute @DEFAULT_SINK@
+pactl get-sink-volume @DEFAULT_SINK@
+pactl get-sink-mute @DEFAULT_SINK@
+pactl set-sink-volume @DEFAULT_SINK@ 45%
+pactl set-sink-mute @DEFAULT_SINK@ 0
+pactl set-sink-volume @DEFAULT_SINK@ -5%
+pactl set-sink-mute @DEFAULT_SINK@ toggle
+brightnessctl -q --min-value=1% set 5%+
+brightnessctl -q --min-value=1% set 5%-
+pactl set-sink-mute @DEFAULT_SINK@ toggle
+pactl subscribe
+pactl get-sink-volume @DEFAULT_SINK@
+pactl get-sink-mute @DEFAULT_SINK@
+pactl set-sink-mute @DEFAULT_SINK@ toggle
+pactl set-sink-volume @DEFAULT_SINK@ -5%
+pactl get-sink-volume @DEFAULT_SINK@
+pactl get-sink-mute @DEFAULT_SINK@
+pactl set-sink-volume @DEFAULT_SINK@ 45%
+pactl set-sink-mute @DEFAULT_SINK@ 0

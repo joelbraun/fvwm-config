@@ -1,0 +1,49 @@
+Fedora 45 Workstation, x86_64
+FVWM reference 2a2c9c97757d92b1495e7b8cda20452c1685a53a
+river-0.5.1-1.fc45.x86_64
+cow-0.4-1.fc45.x86_64
+wlroots-0.20.2-2.fc45.x86_64
+wlr-randr-0.5.0-4.fc45.x86_64
+mesa-dri-drivers-26.3.2-2.fc45.x86_64
+swaylock-1.8.6-1.fc45.x86_64
+swayidle-1.9.1-1.fc45.x86_64
+rofi-2.1.2-1.fc45.x86_64
+wezterm-20261223_234822_87907d7e-0.x86_64
+xterm-411-1.fc45.x86_64
+xorg-x11-server-Xwayland-24.1.15-1.fc45.x86_64
+grim-1.5.0-4.fc45.x86_64
+wayland-utils-1.3.0-4.fc45.x86_64
+python3-gobject-3.58.1-6.fc45.x86_64
+python3-cairo-1.28.0-8.fc45.x86_64
+
+4fecd3d019b839a95b5ce84c57a46f26dee472e2306cdb31b5fdf53605818a22  cow-0.4.tar.gz
+90adcf050014f0ec89bf10912147a73f97212aa3cad4ef1a4f10496c0841dc3b  river-0.5.1.tar.gz
+cow.spec:BuildRequires: bison
+cow.spec:BuildRequires: flex
+cow.spec:BuildRequires: gcc
+cow.spec:BuildRequires: lowdown
+cow.spec:BuildRequires: pkgconfig(libbsd)
+cow.spec:BuildRequires: pkgconfig(libevent)
+cow.spec:BuildRequires: pkgconfig(xkbcommon)
+cow.spec:BuildRequires: meson
+cow.spec:BuildRequires: pkgconfig(cairo)
+cow.spec:BuildRequires: pkgconfig(ncurses)
+cow.spec:BuildRequires: pkgconfig(pangocairo)
+cow.spec:BuildRequires: pkgconfig(scdoc)
+cow.spec:BuildRequires: pkgconfig(wayland-client)
+cow.spec:BuildRequires: pkgconfig(wayland-protocols)
+river.spec:%global zig_wlroots_commit c183af18ae35dd5fb3dde709697c8f84bb1dc7f3
+river.spec:%global translatec_commit 64570104eeed461dc221e77574cd3f1c5b7eb974
+river.spec:%global aro_commit 1bf978f1e63d4fe66a90b6637ba709e9abc3c854
+river.spec:BuildRequires:  gcc
+river.spec:BuildRequires:  openpgpverify
+river.spec:BuildRequires:  scdoc
+river.spec:BuildRequires:  (zig >= 0.16 with zig < 0.17)
+river.spec:BuildRequires:  zig-rpm-macros
+river.spec:BuildRequires:  pkgconfig(libevdev)
+river.spec:BuildRequires:  pkgconfig(libinput)
+river.spec:BuildRequires:  pkgconfig(pixman-1)
+river.spec:BuildRequires:  pkgconfig(wayland-protocols)
+river.spec:BuildRequires:  pkgconfig(wayland-server)
+river.spec:BuildRequires:  pkgconfig(wlroots-0.20)
+river.spec:BuildRequires:  pkgconfig(xkbcommon) >= 1.12.0

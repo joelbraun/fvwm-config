@@ -1,0 +1,192 @@
+"""River init. All processes inherit River's login-specific process group."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import tempfile
+import time
+import traceback
+import sys
+
+ROOT = Path(__file__).resolve().parent
+TEST = os.getenv("INDIGO_TEST")
+LARGE = os.getenv("INDIGO_LARGE") == "1"
+spawn = asyncio.create_subprocess_exec
+
+
+def preference():
+    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "indigo-cow/profile"
+
+
+def use_large_profile():
+    # An explicit comparison run always wins over a saved login preference.
+    if TEST or "INDIGO_SCALE" in os.environ or "INDIGO_LARGE" in os.environ:
+        return os.getenv("INDIGO_LARGE") == "1"
+    path = preference()
+    return path.is_file() and path.read_text().strip() == "sharp"
+
+
+def output(name=None, scale=None):
+    # On DRM the internal panel may not have committed its first mode yet.
+    deadline = time.monotonic() + 8
+    while True:
+        outputs = json.loads(subprocess.check_output(["wlr-randr", "--json"], timeout=5))
+        active = [o for o in outputs if o["enabled"] and (name is None or o["name"] == name)]
+        if active:
+            panel = next((o for o in active if o["name"].startswith(("eDP", "LVDS"))), active[0])
+            if (any(m["current"] for m in panel["modes"]) and
+                    (scale is None or abs(panel["scale"] - scale) < .001)):
+                return panel
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"No active display mode for {name or 'startup'} at scale {scale}")
+        time.sleep(.2)
+
+
+def geometry():
+    scale = 1 if LARGE else float(os.getenv("INDIGO_SCALE", "1.25"))
+    if scale not in (1, 1.25, 1.5):
+        raise ValueError("INDIGO_SCALE must be 1, 1.25 or 1.5")
+    name = output()["name"]
+    if TEST and os.getenv("INDIGO_MODE"):
+        subprocess.run(["wlr-randr", "--output", name, "--custom-mode", os.environ["INDIGO_MODE"]], check=True)
+    subprocess.run(["wlr-randr", "--output", name, "--scale", str(scale)], check=True)
+    current = output(name, scale)
+    mode = next(m for m in current["modes"] if m["current"])
+    print(name, mode["width"], mode["height"], "scale", current["scale"], flush=True)
+    return tuple(round(mode[k] / current["scale"]) for k in ("width", "height"))
+
+
+def iconbox(width):
+    return f"{max(60, width-(230 if LARGE else 188))}x110+8-8"
+
+
+def render(directory, width, height):
+    # CoW tiles at intrinsic size. Its SVG decoder flattens this gradient.
+    from status import net
+    net.gradient_png(str(directory / "indigo.png"), width, height)
+    config = (ROOT / "cow.conf").read_text().replace("@ICONS@", str(ROOT.parent / "fvwm/icons"))
+    config = config.replace("@BOX@", iconbox(width))
+    if LARGE:
+        for key, old, new in (("border.width",6,8), ("titlebar.height",22,28),
+                              ("Bold Italic",10,13), ("icon.size",48,60),
+                              ("padding.y",5,7), ("padding.x",6,8)):
+            config = config.replace(f"{key} {old}", f"{key} {new}")
+    path = directory / "cow.conf"
+    path.write_text(config)
+    return path
+
+
+def modules(directory):
+    from chest import build
+    build(ROOT / "toolchest", directory, LARGE)
+    dock = (ROOT / "dock").read_text()
+    if LARGE:
+        dock = dock.replace("160 height 110", "200 height 140").replace("160 height 120", "200 height 150")
+    (directory / "dock").write_text(dock)
+    theme = (ROOT.parent / "rofi/irix.rasi").read_text()
+    if LARGE:
+        import re
+        theme = theme.replace("Bold Italic 11", "Bold Italic 14")
+        theme = re.sub(r"(\d+)px", lambda m: f"{round(int(m[1]) * 1.25)}px", theme)
+    (directory / "launcher.rasi").write_text(theme)
+    (directory / "profile").write_text("sharp" if LARGE else "scaled")
+
+
+class Locker:
+    def __init__(self):
+        self.mutex = asyncio.Lock()
+        self.child = None
+
+    async def lock(self):
+        async with self.mutex:
+            if self.child and self.child.returncode is None:
+                return True
+            # Only remember processes that positively confirmed compositor lock.
+            child = await spawn("swaylock", "-C", "/dev/null", "-c", "232c55",
+                                "--ready-fd", "1", stdout=asyncio.subprocess.PIPE)
+            try:
+                ready = await asyncio.wait_for(child.stdout.readline(), 4)
+            except TimeoutError:
+                return False
+            if ready != b"\n" or child.returncode is not None:
+                return False
+            self.child = child
+            return True
+
+    async def request(self, reader, writer):
+        try:
+            if await self.lock():
+                writer.write(b"locked\n")
+                await writer.drain()
+        finally:
+            writer.close()
+
+
+async def buttons(config):
+    # Closing a utility window must never log out or lose unrelated clients.
+    while True:
+        child = await spawn("cowbuttons", "-c", config)
+        await child.wait()
+        await asyncio.sleep(1)
+
+
+async def start(directory):
+    global LARGE
+    os.environ["INDIGO_RUN"] = str(directory)
+    LARGE = use_large_profile()
+    if TEST == "smoke":
+        return await (await spawn("cow", "-n", "-c", ROOT / "smoke.conf")).wait()
+    protocols = subprocess.check_output(["wayland-info"], text=True)
+    for name in ("river_window_manager_v1", "wp_fractional_scale_manager_v1",
+                 "wp_viewporter", "ext_session_lock_manager_v1"):
+        print(name, name in protocols, flush=True)
+    if not TEST and "ext_session_lock_manager_v1" not in protocols:
+        raise RuntimeError("session lock unavailable")
+    config = render(directory, *geometry())
+    modules(directory)
+    server = await asyncio.start_unix_server(Locker().request, directory / "lock")
+    async with server:
+        wm = await spawn("cow", "-n", "-c", config)
+        tasks = [asyncio.create_task(wm.wait())]
+        if not TEST:
+            idle = await spawn("swayidle", "-w", "timeout", "600", "indigo idle",
+                               "lock", "indigo lock", "before-sleep", "indigo lock")
+            tasks.append(asyncio.create_task(idle.wait()))
+        for _ in range(100):
+            if wm.returncode is not None:
+                raise RuntimeError("CoW stopped during startup")
+            probe = await spawn("moocow", "nop", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if await probe.wait() == 0:
+                break
+            await asyncio.sleep(.05)
+        else:
+            raise RuntimeError("CoW IPC not ready")
+        for file in ("toolchest", "dock"):
+            tasks.append(asyncio.create_task(buttons(directory / file)))
+        if TEST == "nested" and os.getenv("INDIGO_CAPTURE"):
+            await asyncio.sleep(1.2)
+            capture = await spawn(ROOT / "capture", os.environ["INDIGO_CAPTURE"])
+            if await capture.wait():
+                raise RuntimeError("nested capture failed")
+            await (await spawn("moocow", "quit")).wait()
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        if wm.returncode is None:
+            raise RuntimeError("session helper exited")
+        return wm.returncode
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        with tempfile.TemporaryDirectory(prefix="indigo-", dir=os.environ["XDG_RUNTIME_DIR"]) as folder:
+            raise SystemExit(asyncio.run(start(Path(folder))))
+    except Exception:
+        traceback.print_exc()
+        raise
+    finally:
+        # End only the River that started us, including on init errors.
+        parent = int(os.environ["INDIGO_RIVER"])
+        if parent > 1 and os.getppid() == parent:
+            os.kill(parent, signal.SIGTERM)

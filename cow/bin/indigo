@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+if [ -f "${INDIGO_RUN:-}/profile" ]; then
+    case "$(cat "$INDIGO_RUN/profile")" in
+        sharp) export INDIGO_LARGE=1 ;;
+        scaled) unset INDIGO_LARGE ;;
+    esac
+fi
+case "$1" in
+  screenshot) shift; exec python3 -B "$INDIGO/screenshot.py" "$@" ;;
+  display) shift; exec python3 -B "$INDIGO/display.py" "$@" ;;
+  demo) exec indigo term -- "$INDIGO/demo" "$2" ;;
+  term) shift
+    size=10.5
+    if [ "${INDIGO_LARGE:-}" = 1 ]; then size=13; fi
+    exec wezterm --config-file "$INDIGO/../wezterm/wezterm.lua" --config font_size="$size" --config enable_wayland=true start --always-new-process "$@" ;;
+  launch) exec rofi -no-config -theme "$INDIGO_RUN/launcher.rasi" -show drun -matching fuzzy -show-icons ;;
+  idle) exec flock -n "$INDIGO_RUN/bench-idle" indigo lock ;;
+  lock|suspend|vol|bright|panel) exec python3 -B "$INDIGO/status.py" "$@" ;;
+  *) exit 2 ;;
+esac

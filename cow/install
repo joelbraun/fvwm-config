@@ -1,0 +1,113 @@
+#!/usr/bin/python3 -I
+"""Install one opt-in file per scope. No changes to existing session choices."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+
+
+def check():
+    commands = ("river cow cowbuttons cowpager cowident grim wl-copy setpriv moocow wlr-randr wayland-info "
+                "swayidle swaylock wezterm rofi pactl brightnessctl bluetoothctl nmcli pavucontrol")
+    missing = [c for c in commands.split() if not shutil.which(c)]
+    if not shutil.which("slurp") and not os.access(Path.home() / ".local/libexec/indigo-cow/slurp", os.X_OK):
+        missing.append("slurp")
+    if missing:
+        raise SystemExit("Missing " + ", ".join(missing))
+    def version(*cmd):
+        return subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True).strip()
+    if not version("river", "-version").startswith("0.5.") or version("cow", "-v") != "cow 0.4":
+        raise SystemExit("This profile targets modern River 0.5.x and CoW 0.4")
+    if "Nimbus Sans" not in version("fc-match", "Nimbus Sans:style=Bold Italic"):
+        raise SystemExit("Install Nimbus Sans (URW Base35)")
+    import gi
+    import cairo
+    gi.require_version("Gtk", "3.0")
+    if not (HERE.parent / "fvwm/scripts/netctl.py").is_file():
+        raise SystemExit("Run from the fvwm-config checkout")
+
+
+def place(dest, system, remove):
+    state = dest.with_name("." + dest.name + ".indigo-backup")
+    previous = state / "previous"
+    marker = state / "installed"
+    source = (HERE / "indigo-cow.desktop").read_bytes() if system else os.fsencode(HERE / "session")
+    exists = os.path.lexists(dest)
+    if state.exists():
+        if state.is_symlink() or not marker.is_file():
+            raise SystemExit(f"Inspect incomplete backup {state}")
+        current = (dest.read_bytes() if system and dest.is_file() and not dest.is_symlink()
+                   else os.fsencode(os.readlink(dest)) if not system and dest.is_symlink() else None)
+        if current != marker.read_bytes():
+            raise SystemExit(f"Keeping changed {dest} and backup {state}")
+        if not remove:
+            if source == current:
+                return
+            if not system:
+                raise SystemExit("Remove the previous installation before changing checkout")
+            # Update only an unmodified managed entry. Keep the pre-install
+            # backup until removal, even across multiple upgrades.
+            staged = state / "new"
+            pending = state / "marker.new"
+            staged.write_bytes(source)
+            staged.chmod(0o644)
+            pending.write_bytes(source)
+            staged.replace(dest)
+            try:
+                pending.replace(marker)
+            except OSError:
+                staged.write_bytes(current)
+                staged.chmod(0o644)
+                staged.replace(dest)
+                raise
+            return
+        if os.path.lexists(previous):
+            previous.replace(dest)
+        else:
+            dest.unlink()
+        marker.unlink()
+        state.rmdir()
+        return
+    if remove:
+        return
+    if exists and not (dest.is_symlink() or dest.is_file()):
+        raise SystemExit(f"Refusing to replace {dest}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    state.mkdir(mode=0o700)
+    staged = state / "new"
+    try:
+        marker.write_bytes(source)
+        if system:
+            staged.write_bytes(source)
+            staged.chmod(0o644)
+        else:
+            staged.symlink_to(os.fsdecode(source))
+        if exists:
+            dest.rename(previous)
+        staged.rename(dest)
+    except BaseException:
+        if os.path.lexists(previous) and not os.path.lexists(dest):
+            previous.rename(dest)
+        staged.unlink(missing_ok=True)
+        marker.unlink(missing_ok=True)
+        state.rmdir()
+        raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["check", "install", "remove"])
+    parser.add_argument("--login", action="store_true", help="manage the system login entry only")
+    args = parser.parse_args()
+    if args.login != (os.geteuid() == 0):
+        parser.error("Only --login runs as root")
+    if not args.login and args.action != "remove":
+        check()
+    if args.action != "check":
+        dest = (Path("/usr/share/wayland-sessions/indigo-cow.desktop") if args.login else
+                Path.home() / ".local/bin/indigo-session")
+        place(dest, args.login, args.action == "remove")
+        print(args.action, dest)

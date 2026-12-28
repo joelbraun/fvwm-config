@@ -1,0 +1,23 @@
+#!/bin/sh
+# Local, identifier-free terminal content for visual checks.
+set -eu
+cd "$INDIGO/.."
+printf '\033]2;%s\007' "$1"
+case "$1" in
+    winterm)
+        printf '%% uname -sm\n'
+        uname -sm
+        printf '\n%% ls cow\n'
+        ls -C cow
+        printf '\n%% river -version\n'
+        river -version
+        printf '%% cow -v\n'
+        cow -v ;;
+    shell)
+        printf '%% free -h\n'
+        free -h
+        printf '\n%% ps -C river,cow,cowbuttons,cowpager,wezterm-gui -o comm,stat,rss\n'
+        ps -C river,cow,cowbuttons,cowpager,wezterm-gui -o comm,stat,rss ;;
+esac
+export PS1='% '
+exec bash --norc

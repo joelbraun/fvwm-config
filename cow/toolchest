@@ -1,0 +1,26 @@
+show panel Toolchest
+font "Nimbus Sans Bold Italic 10"
+style button.bg 0xa8b4bd
+style button.fg 0x000000
+style button.bg_pressed 0xd2aaa0
+style button.frame 2
+style button.justify center
+panel Toolchest {
+    cell 120 30
+    grid 5 1
+    row {
+        button Desktop "menu-show Desktop -T -x 124 -y 26"
+    }
+    row {
+        button Selected "menu-show Selected -T -x 124 -y 56"
+    }
+    row {
+        button Find "menu-show Find -T -x 124 -y 86"
+    }
+    row {
+        button System "menu-show System -T -x 124 -y 116"
+    }
+    row {
+        button Help "menu-show Help -T -x 124 -y 146"
+    }
+}

@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+INDIGO=$(dirname "$(realpath "$0")")
+export INDIGO PATH="$INDIGO/bin:$PATH"
+case ${1-login} in
+  nested|smoke) : "${WAYLAND_DISPLAY:?run inside a Wayland session}"
+    export WLR_BACKENDS=wayland INDIGO_TEST="$1" ;;
+  login) unset INDIGO_TEST ;;
+  *) exit 2 ;;
+esac
+export INDIGO_RIVER=$$
+exec river -c 'exec python3 -B "$INDIGO/start.py"'

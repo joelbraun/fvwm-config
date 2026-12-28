@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Indigo Magic (CoW)
+Comment=River and CoW with an IRIX-style desktop
+Type=Application
+Exec=/bin/sh -c "~/.local/bin/indigo-session"

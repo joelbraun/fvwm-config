@@ -1,0 +1,9 @@
+{
+  "utc": "2026-12-28T02:44:09.425829+00:00",
+  "session": "GNOME Wayland",
+  "AC": 1,
+  "status": "Charging",
+  "Wh": 44.67,
+  "brightness": 7442,
+  "result": "Rejected: external power online"
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Local scrolling workload</title>
+<style>
+body {background:#dfe4e8;color:#1c1c24;font:18px/1.6 sans-serif;margin:0 auto;width:75%}
+article {padding:1rem;border-bottom:2px solid #56677f}
+h2 {margin:0;color:#3e4d63} aside{position:fixed;top:0;left:0;background:white;font:16px monospace}
+</style>
+<aside></aside>
+<script>
+for(let i=0;i<125;i++){
+  const section=document.createElement('article');
+  section.innerHTML='<h2>Page '+(i+1)+'</h2>'+('A local document for comparing smooth scrolling at identical display settings. '.repeat(12));
+  document.body.append(section);
+}
+let begin, last, slow=0, worst=0, frames=0;
+function next(now){
+  begin ??= now;
+  const span=document.documentElement.scrollHeight-innerHeight;
+  const t=((now-begin)*0.24)%(2*span);
+  scrollTo(0,Math.round(span-Math.abs(span-t)));
+  const delta=now-(last ?? now);
+  if(delta>25) slow++;
+  worst=Math.max(worst,delta);
+  if(frames++%120===0)document.querySelector('aside').textContent=slow+' >25ms / '+Math.round(worst)+'ms max';
+  last=now;
+  requestAnimationFrame(next);
+}
+requestAnimationFrame(next);
+</script>

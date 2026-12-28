@@ -1,0 +1,39 @@
+info: initializing river version 0.5.1 +xwayland
+info(wlroots): [render/egl.c:376] EGL driver name: iris
+info(wlroots): [render/gles2/renderer.c:539] Using OpenGL ES 3.2 Mesa 26.3.2
+info(wlroots): [render/gles2/renderer.c:541] GL renderer: Mesa Intel(R) UHD Graphics 620 (WHL GT2)
+18:31:19.643 INFO  [src/main.c:162 main] connected to river compositor
+info(wm): window manager requested to exit session
+ext_session_lock_manager_v1 True
+WL-1 1920 1080 scale 1.25
+Process trace before and after, successful panel calls. Times are local.
+exec
+18:40:03 /usr/bin/pactl
+18:40:03 /usr/bin/nmcli
+18:40:03 /usr/bin/bluetoothctl
+18:40:03 /usr/bin/bluetoothctl
+18:40:03 /usr/bin/pactl
+18:40:03 /usr/bin/pactl
+18:40:06 /usr/bin/nmcli
+18:40:12 /usr/bin/nmcli
+18:40:24 /usr/bin/nmcli
+18:40:30 /usr/bin/nmcli
+18:40:30 /usr/bin/bluetoothctl
+18:40:30 /usr/bin/bluetoothctl
+18:40:30 /usr/bin/pactl
+18:40:30 /usr/bin/pactl
+18:40:30 /usr/bin/nmcli
+18:40:36 /usr/bin/nmcli
+18:40:42 /usr/bin/nmcli
+after
+18:41:07 /usr/bin/pactl
+18:41:07 /usr/bin/pactl
+18:41:07 /usr/bin/pactl
+interface: 'wp_viewporter',                              version:  1, name:  8
+interface: 'wp_fractional_scale_manager_v1',             version:  1, name:  9
+interface: 'river_window_manager_v1',                    version:  6, name: 32
+		logical_width: 1536, logical_height: 864
+interface: 'ext_session_lock_manager_v1',                version:  1, name: 58
+[02:42:32.790564] wl_surface#25.preferred_buffer_scale(2)
+[02:42:42.149088]  -> wl_surface#25.set_buffer_scale(2)
+info(lock): session locked

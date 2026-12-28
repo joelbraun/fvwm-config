@@ -1,0 +1,15 @@
+desks 0 0
+columns 1
+desktop-labels false
+monitor-labels false
+window-labels true
+window-icons false
+match-stacking true
+style page.bg 0x56677f
+style page.active.bg 0xd2aaa0
+style page.separator 0xffffff
+style viewport.border 0xffffff
+style viewport.bg 0x00000000
+style window.bg 0x9fabb5
+style window.focused.bg 0xd2aaa0
+style window.focused.title 0x000000
