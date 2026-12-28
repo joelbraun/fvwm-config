@@ -13,6 +13,7 @@ import screenshot
 import start
 import status
 from status import net
+import wallpaper
 
 place = runpy.run_path(str(Path(__file__).with_name("install")))["place"]
 
@@ -187,15 +188,35 @@ class Desktop(unittest.TestCase):
             self.assertTrue(status.lock(True))
             run.assert_called_once_with("systemctl","suspend",timeout=30)
 
+    def test_idle_suspend(self):
+        for battery, suspend in [(dict(ac=False, status="Discharging"), True),
+                                 (dict(ac=True, status="Discharging"), False),
+                                 (dict(ac=False, status="Charging"), False), (None, False)]:
+            with patch.object(net, "battery", return_value=battery), patch.object(status, "lock") as lock:
+                status.idle()
+                lock.assert_called_once_with(suspend)
+
     def test_ready_fd(self):
         async def test():
             child = Mock(returncode=None)
             child.stdout.readline = AsyncMock(side_effect=[b"", b"\n"])
-            with patch.object(start, "spawn", AsyncMock(return_value=child)) as spawn:
+            with patch.object(start, "spawn", AsyncMock(return_value=child)) as spawn, \
+                    patch.object(start.shutil, "which", return_value=None):
                 locker = start.Locker()
                 self.assertFalse(await locker.lock())
                 self.assertEqual(await asyncio.gather(locker.lock(),locker.lock()), [True,True])
                 self.assertEqual(spawn.await_count,2)
+        asyncio.run(test())
+
+    def test_lock_fallback(self):
+        async def test():
+            broken, working = Mock(returncode=1), Mock(returncode=None)
+            broken.stdout.readline = AsyncMock(return_value=b"")
+            working.stdout.readline = AsyncMock(return_value=b"\n")
+            with patch.object(start, "spawn", AsyncMock(side_effect=[broken, working])) as spawn, \
+                    patch.object(start.shutil, "which", return_value="/usr/bin/gtklock"):
+                self.assertTrue(await start.Locker().lock())
+                self.assertEqual([c.args[0] for c in spawn.await_args_list], ["gtklock", "swaylock"])
         asyncio.run(test())
 
     def test_credentials(self):
@@ -212,6 +233,31 @@ class Desktop(unittest.TestCase):
                 net.wifi_join_secured("fixture", "WPA2", secret)
                 self.assertEqual(run.call_count,2)
                 self.assertFalse(list(Path(tmp).iterdir()))
+
+    def test_wallpaper(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)), \
+                patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp}):
+            run = Path(tmp, "run")
+            run.mkdir()
+            wallpaper.folder().mkdir(parents=True)
+            (run / "indigo.png").write_bytes(b"gradient")
+            (run / "cow.conf").write_text("background colour 0\nbackground image indigo.png\n")
+            def size(path):
+                return subprocess.check_output(["magick", "identify", "-format", "%wx%h", path], text=True)
+            for name, source, expected in [("tile.png", "511x511", "511x511"),
+                                           ("a 'wide' $one.jpg", "512x100", "800x600"),
+                                           ("big.webp", "1200x900", "800x600")]:
+                subprocess.run(["magick", "-size", source, "xc:red", wallpaper.folder() / name], check=True)
+                value = wallpaper.configure(run, 800, 600, "file:" + name)
+                self.assertEqual(size(value), expected)
+                self.assertIn(f"background image {value}\n", (run / "cow.conf").read_text())
+            self.assertEqual(wallpaper.configure(run, 800, 600, "flat"), "none")
+            self.assertEqual(Path(wallpaper.configure(run, 800, 600, "gradient")).read_bytes(), b"gradient")
+            for label, command in wallpaper.entries():
+                if " file " in command:
+                    self.assertNotIn("'", label)
+                    name = bytes.fromhex(command.split()[-1]).decode()
+                    self.assertTrue((wallpaper.folder() / name).is_file())
 
     def test_benchmark(self):
         rows = [dict(seconds=i*30, awake=i*30, raw=[100], packs=["A"], Wh=40-i*.04) for i in range(61)]

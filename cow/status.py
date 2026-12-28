@@ -28,6 +28,13 @@ def lock(suspend=False):
     return not suspend or net.run("systemctl", "suspend", timeout=30)[0] == 0
 
 
+def idle():
+    """Lock, and also suspend when running on battery."""
+    # Read the kernel's view: UPower has been seen reporting stale AC state.
+    b = net.battery()
+    return lock(bool(b and not b["ac"] and b["status"] == "Discharging"))
+
+
 class Alarm:
     def __init__(self):
         self.level = self.last = 0
@@ -302,12 +309,9 @@ def panel():
     def reconfigure(width, height):
         from start import render, iconbox
         directory = Path(os.environ["INDIGO_RUN"])
-        render(directory, width, height)
-        # Alternate paths so that CoW cannot reuse the old cached texture.
-        dest = directory / f"wall-{width}x{height}.png"
-        dest.unlink(missing_ok=True)
-        dest.hardlink_to(directory / "indigo.png")
-        net.run("moocow", "background", "image", str(dest))
+        config = render(directory, width, height)
+        image = next(line for line in config.read_text().splitlines() if line.startswith("background image "))
+        net.run("moocow", *image.split(" ", 2))
         net.run("moocow", "icon-placement", "box", iconbox(width))
 
     win.show_all()
@@ -327,5 +331,7 @@ if __name__ == "__main__":
         panel()
     elif cmd in ("vol", "bright"):
         media(cmd, *sys.argv[2:])
+    elif cmd == "idle":
+        sys.exit(0 if idle() else 1)
     else:
         sys.exit(0 if lock(cmd == "suspend") else 1)

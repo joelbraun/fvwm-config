@@ -11,9 +11,9 @@ The image is a real **nested** session with network and device labels hidden. [R
 Use modern River 0.5.x, CoW 0.4 and a Wayland-capable WezTerm. The tested machine already had WezTerm from a nightly RPM. The other packages are available through Fedora. Use the repository root for these commands.
 
 ```sh
-sudo dnf install river cow swayidle swaylock wayland-utils wlr-randr grim slurp wl-clipboard ImageMagick \
+sudo dnf install river cow swayidle swaylock gtklock wayland-utils wlr-randr grim slurp wl-clipboard ImageMagick \
   xorg-x11-server-Xwayland xterm rofi urw-base35-fonts dejavu-sans-mono-fonts \
-  python3-gobject python3-cairo gtk3 util-linux NetworkManager bluez brightnessctl \
+  python3-gobject python3-cairo gtk3 util-linux NetworkManager bluez brightnessctl wlopm \
   pulseaudio-utils pavucontrol gnome-calculator gnome-clocks nautilus firefox
 cow/install check
 cow/install install
@@ -40,6 +40,18 @@ Run `indigo display sharp` in an Indigo terminal for native 1920×1080 pixels an
 - Click status rows for menus. Scroll audio or right-click to mute. The sound and brightness keys, panel scroll and level menus show a centered 1.4-second indicator. Muted shows the saved volume level. Repeated actions replace the previous indicator without taking focus. Super+L locks. The power menu uses the same lock gate before requesting sleep. Verify the lock locally before relying on lid close. Log out through Desktop or Super+Alt+Escape.
 - The internal eDP/LVDS output is preferred, otherwise the first enabled output. Its existing mode is preserved. Scale defaults to 1.25. Try `INDIGO_SCALE=1.5 cow/session nested` or the enlarged 100% workaround `INDIGO_LARGE=1 INDIGO_MODE=1920x1080 cow/session nested`. Only nested tests honor INDIGO_MODE. For a physical comparison from a spare TTY use `INDIGO_SCALE=1 cow/session login` or `INDIGO_LARGE=1 cow/session login` after logging out of other desktops. Avoid concurrent CoW logins under the same UID.
 - The 100% workaround enlarges the frame, title, menu text and spacing, icon tiles, terminal, Toolchest and dock. Other clients retain their own scaling. Desktop reload re-reads the generated session file. Restart the login after editing the checkout.
+
+## Wallpapers
+
+Put PNG, JPEG, WebP, SVG or XPM files in `~/Pictures/Wallpapers`, then open Desktop, Customize, Wallpapers. Images under 512×512 (both sides) tile at their own size. Larger ones are scaled to fill the screen and cropped. The choice is saved in `~/.config/indigo-cow/wallpaper` (or XDG_CONFIG_HOME) and survives logins and display changes. If the file is gone or unreadable, the Indigo Magic gradient is shown.
+
+## Lock screen
+
+With gtklock installed, Super+L, the idle timeout and suspend copy the FVWM session's xsecurelock dialog over the gradient. Without it, or if it exits before locking, swaylock shows a plain screen. Styling is in `gtklock.css`. The GDM login screen is not changed.
+
+The display powers off after 3 idle minutes when locked with Super+L, or 10 seconds after the idle lock (needs `wlopm`), and comes back on any key or pointer movement.
+
+On battery, 10 idle minutes also suspends the machine after locking. On AC it only locks. Applications that inhibit idle (such as video players) hold both off, but background audio or downloads may not.
 
 ## Recovery and removal
 

@@ -3,7 +3,9 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
+import socket
 import subprocess
 import tempfile
 import time
@@ -75,6 +77,14 @@ def render(directory, width, height):
             config = config.replace(f"{key} {old}", f"{key} {new}")
     path = directory / "cow.conf"
     path.write_text(config)
+    if not TEST:
+        import wallpaper
+        try:
+            wallpaper.configure(directory, width, height, wallpaper.saved())
+        except (OSError, ValueError, subprocess.SubprocessError):
+            # A deleted or damaged picture must not stop the login.
+            traceback.print_exc()
+            wallpaper.configure(directory, width, height, "gradient")
     return path
 
 
@@ -94,6 +104,24 @@ def modules(directory):
     (directory / "profile").write_text("sharp" if LARGE else "scaled")
 
 
+def lockers():
+    """Lock commands in order of preference. Each prints a newline once locked."""
+    swaylock = ("swaylock", "-C", "/dev/null", "-c", "232c55", "--ready-fd", "1")
+    if not shutil.which("gtklock"):
+        return [swaylock]
+    who = f"{os.getenv('USER', '')}@{socket.gethostname().split('.')[0]} -".replace("%", "%%")
+    command = ["gtklock", "--config", "/dev/null", "--style", str(ROOT / "gtklock.css"),
+               "--layout", str(ROOT / "gtklock.ui"),
+               # The layout shows the time format first, then this name before "Password:".
+               "--time-format", "%a %b %e  %l:%M %p", "--date-format", who,
+               # gtklock runs this only after the compositor confirms the lock.
+               "--lock-command", "echo"]
+    background = Path(os.getenv("INDIGO_RUN", "")) / "indigo.png"
+    if background.is_file():
+        command += ["--background", str(background)]
+    return [tuple(command), swaylock]
+
+
 class Locker:
     def __init__(self):
         self.mutex = asyncio.Lock()
@@ -103,17 +131,20 @@ class Locker:
         async with self.mutex:
             if self.child and self.child.returncode is None:
                 return True
-            # Only remember processes that positively confirmed compositor lock.
-            child = await spawn("swaylock", "-C", "/dev/null", "-c", "232c55",
-                                "--ready-fd", "1", stdout=asyncio.subprocess.PIPE)
-            try:
-                ready = await asyncio.wait_for(child.stdout.readline(), 4)
-            except TimeoutError:
-                return False
-            if ready != b"\n" or child.returncode is not None:
-                return False
-            self.child = child
-            return True
+            for command in lockers():
+                # Only remember processes that positively confirmed compositor lock.
+                child = await spawn(*command, stdout=asyncio.subprocess.PIPE)
+                try:
+                    ready = await asyncio.wait_for(child.stdout.readline(), 4)
+                except TimeoutError:
+                    return False
+                if ready == b"\n" and child.returncode is None:
+                    self.child = child
+                    return True
+                if ready:
+                    return False
+                # It gave up without locking, so try the next one.
+            return False
 
     async def request(self, reader, writer):
         try:
@@ -152,7 +183,12 @@ async def start(directory):
         tasks = [asyncio.create_task(wm.wait())]
         if not TEST:
             idle = await spawn("swayidle", "-w", "timeout", "600", "indigo idle",
-                               "lock", "indigo lock", "before-sleep", "indigo lock")
+                               # Power the panel off after 3 idle minutes if locked by hand,
+                              # or just after the idle lock, and back on with input.
+                              "timeout", "180", "indigo screen-off locked", "resume", "indigo screen-on",
+                              "timeout", "610", "indigo screen-off", "resume", "indigo screen-on",
+                              "lock", "indigo lock", "before-sleep", "indigo lock",
+                              "after-resume", "indigo screen-on")
             tasks.append(asyncio.create_task(idle.wait()))
         for _ in range(100):
             if wm.returncode is not None:

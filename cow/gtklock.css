@@ -1,0 +1,15 @@
+/* Copies the FVWM session's xsecurelock dialog: centred text, 16px padding, no border or buttons. */
+* { font-family: "Nimbus Sans"; font-style: italic; font-weight: bold; font-size: 13pt;
+    text-shadow: none; box-shadow: none; }
+window { background-color: #4b5a8a; }
+#window-box { background-color: #b4c0c8; padding: 16px; }
+#window-box label { color: #000000; }
+window #clock-label, window.focused:not(.hidden) #clock-label,
+window #date-label, window.focused:not(.hidden) #date-label { font-size: 13pt; }
+/* One blank line above and below the title, as xsecurelock spaces it. */
+#clock-label { margin-bottom: 21px; }
+#input-field { margin-top: 21px; min-height: 21px; padding: 0; border: none; border-radius: 0;
+               background: none; color: #000000; caret-color: #000000; }
+#input-field selection { background: none; color: #000000; }
+#warning-label, #error-label { min-height: 21px; }
+#window-box #error-label, #window-box #warning-label { color: #a8322a; }
