@@ -77,6 +77,13 @@ def lifetime(urgency, timeout):
     return SECONDS if timeout < 0 else max(3, min(30, timeout / 1000))
 
 
+def sound(data):
+    """Whether image data really covers the size it claims. GdkPixbuf does not check the stride."""
+    width, height, stride, alpha, bits, channels, raw = data
+    return (bits == 8 and channels == (4 if alpha else 3) and 0 < width <= 4096 and 0 < height <= 4096
+            and stride >= width * channels and len(raw) >= stride * (height - 1) + width * channels)
+
+
 def serve():
     import gi
     gi.require_version("Gtk", "3.0")
@@ -156,7 +163,7 @@ def serve():
         data = hints.get("image-data") or hints.get("image_data") or hints.get("icon_data")
         names = [hints.get("image-path"), hints.get("image_path"), message["icon"], hints.get("desktop-entry")]
         try:
-            if data:
+            if data and sound(data):
                 width, height, stride, alpha, bits, _, raw = data
                 pixbuf = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(raw)), GdkPixbuf.Colorspace.RGB,
                                                          alpha, bits, width, height, stride)

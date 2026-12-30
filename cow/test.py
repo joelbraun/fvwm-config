@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -222,6 +223,100 @@ class Desktop(unittest.TestCase):
                 self.assertEqual([c.args[0] for c in spawn.await_args_list], ["gtklock", "swaylock"])
         asyncio.run(test())
 
+    def test_slow_locker(self):
+        async def test():
+            late = asyncio.Event()
+            async def eventually():
+                await late.wait()
+                return b"\n"
+            async def never():
+                await asyncio.Event().wait()
+            def child(read):
+                return Mock(returncode=None, stdout=Mock(readline=read))
+            quick = AsyncMock(return_value=b"\n")
+            with patch.object(start.Locker, "WAIT", .02), \
+                    patch.object(start.shutil, "which", return_value="/usr/bin/gtklock"):
+                # A hung gtklock must not keep swaylock from locking before sleep.
+                with patch.object(start, "spawn", AsyncMock(side_effect=[child(never), child(quick)])) as spawn:
+                    hung = start.Locker()   # kept, as the session keeps its own
+                    self.assertTrue(await hung.lock())
+                    self.assertEqual([c.args[0] for c in spawn.await_args_list], ["gtklock", "swaylock"])
+                # One that confirms late is still recognized, without starting more.
+                slow = child(eventually)
+                with patch.object(start, "spawn", AsyncMock(side_effect=[slow, child(never)])) as spawn:
+                    locker = start.Locker()
+                    self.assertFalse(await locker.lock())
+                    late.set()
+                    self.assertTrue(await locker.lock())
+                    self.assertIs(locker.child, slow)
+                    self.assertEqual(spawn.await_count, 2)
+                # One that locked late and was unlocked since must not count as locked.
+                slow = child(eventually)
+                late.clear()
+                with patch.object(start, "spawn", AsyncMock(side_effect=[slow, child(never), child(quick)])) as spawn:
+                    locker = start.Locker()
+                    self.assertFalse(await locker.lock())
+                    late.set()
+                    slow.returncode = 0
+                    self.assertTrue(await locker.lock())
+                    self.assertIsNot(locker.child, slow)
+        asyncio.run(test())
+
+    def test_lock_is_announced(self):
+        async def test():
+            for code, expected in ((0, [True, False]), (1, [True])):   # a crash leaves the screen locked
+                child = Mock(returncode=None, wait=AsyncMock(return_value=code))
+                child.stdout.readline = AsyncMock(return_value=b"\n")
+                told = []
+                with patch.object(start, "spawn", AsyncMock(return_value=child)):
+                    locker = start.Locker(told.append)
+                    self.assertTrue(await locker.lock())
+                    self.assertTrue(await locker.lock())   # already locked, so not repeated
+                    await locker.watch
+                self.assertEqual(told, expected)
+        asyncio.run(test())
+
+    @unittest.skipUnless(shutil.which("dbus-run-session"), "needs a private bus")
+    def test_screensaver_service(self):
+        # A private session bus and no system bus, so the real login is not touched.
+        script = """
+import subprocess, sys
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+name, path = "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver"
+loop, seen = GLib.MainLoop(), []
+child = subprocess.Popen([sys.executable, "-B", sys.argv[1]], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+def active():
+    return bus.call_sync(name, path, name, "GetActive", None, None, 0, 3000).unpack()[0]
+def tell(*_):
+    child.stdin.write(b"1\\n1\\n"); child.stdin.flush()
+def changed(*args):
+    seen.append((args[5].unpack()[0], active()))
+    if len(seen) == 1:
+        bus.call_sync(name, path, name, "SetActive", GLib.Variant("(b)", (False,)), None, 0, 3000)
+        assert active()   # nobody but the lock screen may unlock
+        child.stdin.write(b"0\\n"); child.stdin.flush()
+    else:
+        loop.quit()
+bus.signal_subscribe(None, name, "ActiveChanged", path, None, 0, changed)
+Gio.bus_watch_name_on_connection(bus, name, 0, tell, None)
+GLib.timeout_add_seconds(8, loop.quit)
+loop.run()
+child.stdin.close()
+assert child.wait(5) == 0
+print(seen)
+"""
+        env = os.environ | {"DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/nonexistent"}
+        result = subprocess.run(["dbus-run-session", "--", "python3", "-c", script, start.ROOT / "screensaver.py"],
+                                env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.stdout.strip(), "[(True, True), (False, False)]", result.stderr)
+
+    def test_bluetooth_addresses(self):
+        good = "AA:BB:CC:DD:EE:FF"
+        listing = f"Device {good} Head set\nDevice ;touch${{IFS}}/tmp/x; name\nDevice {good}; name\nDevice AA:BB name"
+        with patch.object(net, "run", return_value=(0, listing, "")):
+            self.assertEqual(net.bt_devices("Paired"), [(good, "Head set")])
+
     def test_credentials(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(net, "RUNDIR", tmp):
             secret = "fixture-secret"
@@ -297,6 +392,16 @@ class Messages(unittest.TestCase):
         self.assertIsNone(messages.lifetime(1, 0))
         self.assertEqual([messages.lifetime(1, t) for t in (-1, 100, 5000, 900000)], [7, 3, 5, 30])
         self.assertEqual([messages.text([{}] * n) for n in (0, 1, 2)], ["No Messages", "1 Message", "2 Messages"])
+
+    def test_image_data_must_cover_its_size(self):
+        def image(width=64, height=64, stride=256, alpha=True, bits=8, channels=4, size=16384):
+            return messages.sound((width, height, stride, alpha, bits, channels, bytes(size)))
+        self.assertTrue(image())
+        self.assertTrue(image(stride=192, alpha=False, channels=3, size=12288))
+        self.assertTrue(image(stride=260, size=260 * 63 + 256))   # the last row may lack padding
+        for bad in (dict(stride=20000), dict(stride=255), dict(stride=-256), dict(size=16383), dict(width=0),
+                    dict(height=-1), dict(bits=16), dict(channels=3), dict(width=2**30, height=2**30)):
+            self.assertFalse(image(**bad), bad)
 
 
 class Tray(unittest.TestCase):

@@ -412,7 +412,8 @@ def bt_devices(kind):
     devs = []
     for line in out.splitlines():
         parts = line.split(" ", 2)
-        if len(parts) == 3 and parts[0] == "Device":
+        # The address ends up in a shell command, and a device picks its own name.
+        if len(parts) == 3 and parts[0] == "Device" and re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", parts[1]):
             devs.append((parts[1], parts[2]))
     return devs
 

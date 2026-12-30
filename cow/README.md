@@ -96,7 +96,9 @@ Put PNG, JPEG, WebP, SVG or XPM files in `~/Pictures/Wallpapers`, then open Desk
 
 ## Lock screen
 
-With gtklock installed, Super+L, the idle timeout and suspend copy the FVWM session's xsecurelock dialog over the gradient. Without it, or if it exits before locking, swaylock shows a plain screen. Styling is in `gtklock.css`. The GDM login screen is not changed.
+With gtklock installed, Super+L, the idle timeout and suspend copy the FVWM session's xsecurelock dialog over the gradient. Without it, or if it exits or takes over two seconds before locking, swaylock shows a plain screen. Styling is in `gtklock.css`. The GDM login screen is not changed.
+
+Locking is announced to other programs through logind (`loginctl show-session -p LockedHint`) and the `org.gnome.ScreenSaver` D-Bus service. 1Password looks for the latter, so it should lock with the screen if its Security settings allow it. Restart it after updating this session.
 
 The display powers off after 3 idle minutes when locked with Super+L, or 10 seconds after the idle lock (needs `wlopm`), and comes back on any key or pointer movement.
 

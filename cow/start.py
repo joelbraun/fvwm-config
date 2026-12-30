@@ -157,28 +157,52 @@ async def desktop_services():
 
 
 class Locker:
-    def __init__(self):
+    WAIT = 2   # seconds per locker, so two fit in the 5 that logind delays sleep
+
+    def __init__(self, announce=None):
+        self.announce, self.watch = announce, None
         self.mutex = asyncio.Lock()
         self.child = None
+        self.slow = {}   # pending read: process, for lockers that have not confirmed yet
 
     async def lock(self):
         async with self.mutex:
             if self.child and self.child.returncode is None:
                 return True
-            for command in lockers():
-                # Only remember processes that positively confirmed compositor lock.
-                child = await spawn(*command, stdout=asyncio.subprocess.PIPE)
-                try:
-                    ready = await asyncio.wait_for(child.stdout.readline(), 4)
-                except TimeoutError:
-                    return False
-                if ready == b"\n" and child.returncode is None:
-                    self.child = child
+            self.slow = {reading: child for reading, child in self.slow.items() if child.returncode is None}
+            commands = lockers()
+            if self.slow:
+                if await self.confirm():
                     return True
-                if ready:
-                    return False
-                # It gave up without locking, so try the next one.
+                commands = commands[-1:]
+            for command in commands:
+                # The compositor lets only one lock, so a late one cannot do harm.
+                child = await spawn(*command, stdout=asyncio.subprocess.PIPE)
+                self.slow[asyncio.ensure_future(child.stdout.readline())] = child
+                if await self.confirm():
+                    return True
             return False
+
+    async def confirm(self):
+        """Wait for a started locker. Only remember one that positively confirmed the lock."""
+        clock = asyncio.get_running_loop().time
+        deadline = clock() + self.WAIT
+        while self.slow and (left := deadline - clock()) > 0:
+            done, _ = await asyncio.wait(self.slow, timeout=left, return_when=asyncio.FIRST_COMPLETED)
+            for reading in done:
+                child = self.slow.pop(reading)
+                if reading.result() == b"\n" and child.returncode is None:
+                    self.child = child
+                    if self.announce:
+                        self.watch = asyncio.create_task(self.follow(child))
+                    return True
+        return False
+
+    async def follow(self, child):
+        """Announce the lock and the unlock. After a crash the compositor stays locked."""
+        self.announce(True)
+        if await child.wait() == 0:
+            self.announce(False)
 
     async def request(self, reader, writer):
         try:
@@ -187,6 +211,16 @@ class Locker:
                 await writer.drain()
         finally:
             writer.close()
+
+
+async def announcer():
+    """Start screensaver.py and return a function that tells it the lock state."""
+    child = await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / "screensaver.py",
+                        stdin=asyncio.subprocess.PIPE)
+    def announce(locked):
+        if child.returncode is None:   # losing it must never affect locking
+            child.stdin.write(b"1\n" if locked else b"0\n")
+    return announce
 
 
 def idle_command():
@@ -248,7 +282,9 @@ async def start(directory):
         raise RuntimeError("session lock unavailable")
     config = render(directory, *geometry())
     modules(directory)
-    server = await asyncio.start_unix_server(Locker().request, directory / "lock")
+    # Started before any app, since some look for a screen saver service only once.
+    locker = Locker(None if TEST else await announcer())
+    server = await asyncio.start_unix_server(locker.request, directory / "lock")
     async with server:
         wm = await spawn("cow", "-n", "-c", config)
         tasks = [asyncio.create_task(wm.wait())]
