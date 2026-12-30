@@ -61,7 +61,7 @@ class Desktop(unittest.TestCase):
             start.preference().write_text("sharp\n")
             self.assertTrue(start.use_large_profile())
             start.modules(Path(tmp))
-            self.assertIn("200 height 140", Path(tmp, "dock").read_text())
+            self.assertIn("200 height 168", Path(tmp, "dock").read_text())
             self.assertIn("cell 150 38", Path(tmp, "toolchest").read_text())
             self.assertIn("Italic 14", Path(tmp, "launcher.rasi").read_text())
             os.environ["INDIGO_SCALE"] = "1.25"
@@ -269,6 +269,75 @@ class Desktop(unittest.TestCase):
             bench.watts([row|dict(Wh=40) for row in rows])
 
 
+class Touchpad(unittest.TestCase):
+    def test_configures_only_touchpads(self):
+        import struct
+        import touchpad
+        sent = []
+        c = touchpad.Client(sent.append, dict(tap=1, click=2), lambda *_: None)
+        u = lambda n: struct.pack("=I", n)
+        for n, name in ((9, "river_libinput_config_v1"), (8, "river_input_manager_v1")):
+            c.event(2, 0, u(n) + touchpad.string(name) + u(2))
+        self.assertIn(b"river_input_manager_v1", sent[1])
+        self.assertIn(b"river_libinput_config_v1", sent[2])
+        del sent[:]
+        mouse, pad = 0xff000000, 0xff000001
+        for device, fingers, methods in ((mouse, 0, 0), (pad, 5, 3)):
+            c.event(4, 1, u(device))
+            c.event(device, touchpad.TAP_SUPPORT, u(fingers))
+            c.event(device, touchpad.CLICK_SUPPORT, u(methods))
+        self.assertEqual(sent, [touchpad.message(pad, 2, u(5) + u(1)), touchpad.message(pad, 13, u(6) + u(2))])
+
+
+class Theme(unittest.TestCase):
+    def test_dark_changes_only_known_colors(self):
+        import theme
+        text = "bg 0xa8b4bd; x: #000000; viewport 0x00000000; other #123456"
+        self.assertEqual(theme.tint(text, "light"), text)
+        self.assertEqual(theme.tint(text, "dark"),
+                         "bg 0x343b44; x: #e6eaee; viewport 0x00000000; other #123456")
+
+    def test_modules_follow_theme(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("light", "dark"):
+                with patch.object(start.theme, "saved", return_value=name):
+                    start.modules(Path(tmp))
+                self.assertEqual(Path(tmp, "theme").read_text(), name)
+                for file in ("dock", "toolchest", "launcher.rasi", "pager", "gtklock.css"):
+                    self.assertEqual("d2aaa0" in Path(tmp, file).read_text() or "b4c0c8" in Path(tmp, file).read_text()
+                                     or "a8b4bd" in Path(tmp, file).read_text(), name == "light", file)
+
+
+class Power(unittest.TestCase):
+    def test_saver_holds_once_and_releases_on_ac(self):
+        call = Mock(return_value=7)
+        saver = status.Saver(call)
+        def check(pct, ac=False):
+            saver.check(dict(pct=pct, ac=ac, status="Charging" if ac else "Discharging"))
+        for pct in (50, 20, 19):
+            check(pct)
+        call.assert_called_once_with("HoldProfile", "(sss)", ("power-saver", "Battery low", "indigo"))
+        check(19, True)
+        check(19, True)
+        self.assertEqual(call.call_count, 2)
+        call.assert_called_with("ReleaseProfile", "(u)", (7,))
+
+    def test_unplugged_while_idle(self):
+        out = dict(ac=False, status="Discharging")
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, INDIGO_RUN=tmp):
+            self.assertFalse(status.unplugged_idle(out))
+            Path(tmp, "idle").touch()
+            self.assertFalse(status.unplugged_idle(dict(ac=True, status="Charging")))
+            self.assertTrue(status.unplugged_idle(out))
+            self.assertFalse(status.unplugged_idle(out))
+
+    def test_remaining(self):
+        values = dict(energy_now="30000000", energy_full="50000000", power_now="8000000")
+        with patch.object(net, "supply_attr", side_effect=lambda _, k: values[k]):
+            self.assertEqual(status.remaining(dict(status="Discharging", bats=[dict(name="BAT0")])), "3:45 remaining")
+            self.assertEqual(status.remaining(dict(status="Charging", bats=[dict(name="BAT0")])), "2:30 until full")
+
+
 class Dictation(unittest.TestCase):
     def test_silence_is_not_transcribed(self):
         import dictate
@@ -287,6 +356,25 @@ class Dictation(unittest.TestCase):
                 patch.object(dictate, "locked", return_value=True), patch.object(subprocess, "run") as run:
             self.assertEqual(dictate.deliver("hello"), "Copied to clipboard")
             self.assertEqual(run.call_args.args[0], ["wl-copy"])
+
+
+class AutoBrightness(unittest.TestCase):
+    def test_follows_light_and_learns_manual_changes(self):
+        import autobright
+        screen, stored = [41], [(True, None)]
+        f = autobright.Follower(lambda: screen[0], lambda: stored[0], lambda *v: stored.__setitem__(0, v))
+        self.assertIsNone(f.decide(30))           # first run adopts the current level
+        self.assertIsNone(f.decide(33))           # flicker is ignored
+        goal = f.decide(1000)
+        self.assertGreater(goal, 65)
+        screen[0] = f.last = goal
+        screen[0] = goal - 20                     # brightness key, then the light drops
+        dimmer = f.decide(30)
+        self.assertAlmostEqual(stored[0][1], goal - 20 - autobright.curve(1000), delta=1)
+        self.assertLess(dimmer, 30)
+        self.assertEqual(autobright.target(0, -50), 2)
+        stored[0] = (False, None)
+        self.assertIsNone(f.decide(1000))
 
 
 if __name__ == "__main__":

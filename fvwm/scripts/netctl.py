@@ -633,10 +633,10 @@ def screen_size():
     return 1920, 1080
 
 
-def gradient_png(path, width, height):
+def gradient_png(path, width, height, stops=None):
     """Indigo Magic vertical gradient, same stops as irix-bg.svg."""
-    stops = [(0.0, (0x23, 0x2c, 0x55)), (0.45, (0x4b, 0x5a, 0x8a)),
-             (0.8, (0x85, 0x90, 0xb4)), (1.0, (0xae, 0xb2, 0xcc))]
+    stops = stops or [(0.0, (0x23, 0x2c, 0x55)), (0.45, (0x4b, 0x5a, 0x8a)),
+                      (0.8, (0x85, 0x90, 0xb4)), (1.0, (0xae, 0xb2, 0xcc))]
     rows = []
     for y in range(height):
         t = y / max(1, height - 1)

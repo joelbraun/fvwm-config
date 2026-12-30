@@ -1,12 +1,14 @@
 """Native Wayland status client. Import data and actions only, never FvwmMFL."""
 import fcntl
 import importlib.util
+import json
 import os
 from pathlib import Path
 import socket
 import subprocess
 import sys
 import time
+import theme as themes
 from concurrent.futures import ThreadPoolExecutor
 
 spec = importlib.util.spec_from_file_location("net", Path(__file__).resolve().parents[1] / "fvwm/scripts/netctl.py")
@@ -14,6 +16,16 @@ net = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(net)
 TEST = bool(os.getenv("INDIGO_TEST"))
 net.refresh = lambda: None  # panel observes service events independently
+
+def spawn(*cmd, start=net.spawn):
+    if cmd[0] == "rofi":   # the calendar otherwise uses rofi's own default look
+        look = themes.current()
+        cmd = ("rofi", "-no-config", "-theme", str(Path(os.environ["INDIGO_RUN"]) / "launcher.rasi"),
+               *(themes.tint(arg, look) for arg in cmd[1:]))
+    start(*cmd)
+
+
+net.spawn = spawn
 net.error = lambda _: net.run("rofi", "-e", "Operation failed. Check connection settings.")
 
 
@@ -50,6 +62,68 @@ class Alarm:
             notify(f"Battery at {pct}%. " + ("Locking for suspend." if level == 3 else "Plug in now."))
             if level == 3 and not sleep():
                 notify("Suspend failed. Check the lock and connect power.")
+
+
+PROFILES = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+            "org.freedesktop.UPower.PowerProfiles")
+BAT_SAVER = 20
+
+
+def profile():
+    rc, out, _ = net.run("busctl", "--system", "--json=short", "get-property", *PROFILES, "ActiveProfile")
+    return json.loads(out)["data"] if rc == 0 else None
+
+
+def set_profile(name):
+    if net.run("busctl", "--system", "set-property", *PROFILES, "ActiveProfile", "s", name)[0]:
+        net.error(None)
+
+
+class Saver:
+    """Hold the power-saver profile while the battery is low, like GNOME."""
+    def __init__(self, call):
+        self.call, self.cookie = call, None
+
+    def check(self, b):
+        try:
+            if self.cookie is None:
+                if b and not b["ac"] and b["status"] == "Discharging" and b["pct"] <= BAT_SAVER:
+                    self.cookie = self.call("HoldProfile", "(sss)", ("power-saver", "Battery low", "indigo"))
+            elif not b or b["ac"]:
+                cookie, self.cookie = self.cookie, None
+                self.call("ReleaseProfile", "(u)", (cookie,))
+        except Exception as error:   # no profile service, or the user already overrode the hold
+            print("power saver:", error, file=sys.stderr, flush=True)
+
+
+def unplugged_idle(b):
+    """True once if power was lost after the idle lock, which only suspends on battery."""
+    marker = Path(os.environ["INDIGO_RUN"]) / "idle"
+    if b and not b["ac"] and b["status"] == "Discharging" and marker.exists():
+        marker.unlink(missing_ok=True)
+        return True
+    return False
+
+
+def remaining(b):
+    """Time to empty or full from the kernel's current draw, or None."""
+    now = full = power = 0
+    try:
+        for x in b["bats"]:
+            now += int(net.supply_attr(x["name"], "energy_now"))
+            full += int(net.supply_attr(x["name"], "energy_full"))
+            power += abs(int(net.supply_attr(x["name"], "power_now")))
+    except ValueError:
+        return None
+    left = {"Discharging": now, "Charging": full - now}.get(b["status"])
+    if not power or left is None:
+        return None
+    minutes = round(left * 60 / power)
+    return f"{minutes // 60}:{minutes % 60:02} " + ("until full" if b["status"] == "Charging" else "remaining")
+
+
+def confirm(label, verb):
+    choice(label + "?", [("Cancel", lambda: None), (label, lambda: net.run("systemctl", verb, timeout=30))])
 
 
 def indicator(title, percent):
@@ -90,6 +164,9 @@ def choice(title, entries):
 
 
 def menu(row):
+    if row == "theme":
+        # Detached, because redrawing restarts this panel.
+        return net.spawn("indigo", "theme", "toggle")
     if row == "clock":
         return net.show_calendar()
     if row == "bat":
@@ -97,10 +174,19 @@ def menu(row):
         items = [(net.battery_text(b), lambda: None)]
         if b:
             items += [(f"{x['name']}  {x['pct']}%  {x['status']}", lambda: None) for x in b["bats"]]
+            left = remaining(b)
+            if left:
+                items.append((left, lambda: None))
+        active = profile()
+        if active:
+            items += [(f"Profile: {label}" + ("  (current)" if name == active else ""), lambda name=name: set_profile(name))
+                      for name, label in (("performance", "Performance"), ("balanced", "Balanced"),
+                                          ("power-saver", "Power Saver"))]
         items += [(f"Brightness {n}%", lambda n=n: media("bright", "set", n)) for n in (100, 75, 50, 25)]
         items.append(("Lock Screen", lock))
         if not TEST:
-            items.append(("Suspend", lambda: lock(True)))
+            items += [("Suspend", lambda: lock(True)), ("Restart...", lambda: confirm("Restart", "reboot")),
+                      ("Power Off...", lambda: confirm("Power Off", "poweroff"))]
         return choice("Power", items)
     if row == "vol":
         return choice("Volume", [("Toggle mute", lambda: media("vol", "mute"))] +
@@ -172,16 +258,23 @@ def panel():
     css = Gtk.CssProvider()
     large = os.getenv("INDIGO_LARGE") == "1"
     theme = b"""
-    button {background: #a8b4bd; color: black; border-radius: 0; min-height: 0;
+    button {background: #a8b4bd; color: #000000; border-radius: 0; min-height: 0;
       padding: 0 6px; margin: 0; font: italic bold 12px "Nimbus Sans";
       border: 1px solid; border-color: #d6dee4 #5c6873 #5c6873 #d6dee4;}
     button.low {background: #b0483a; color: white;}
-    button:hover {background: #c7d2d9; color: black;}
+    button:hover {background: #c7d2d9; color: #000000;}
     button:active {background: #d2aaa0; border-color: #5c6873 #d6dee4 #d6dee4 #5c6873;}
     """
+    look = themes.current()
+    theme = themes.tint(theme.decode(), look).encode()
     css.load_from_data(theme.replace(b"12px", b"15px") if large else theme)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 800)
     alarm = Alarm()
+    def profiles(method, kind, args):
+        reply = bus.call_sync(*PROFILES, method, GLib.Variant(kind, args), None,
+                              Gio.DBusCallFlags.NONE, 5000, None).unpack()
+        return reply[0] if reply else None
+    saver = Saver(profiles)
     pool = ThreadPoolExecutor(1)
     actions = ThreadPoolExecutor(1)
     buttons = {}
@@ -215,6 +308,9 @@ def panel():
                     if not TEST:
                         alarm.check(b, time.monotonic(), lambda msg: net.run("moocow", "notify", "-t", "30000", msg),
                                     lambda: lock(True))
+                        saver.check(b)
+                        if unplugged_idle(b):
+                            lock(True)
                 elif key in ("wifi", "bt") and os.getenv("INDIGO_REDACT"):
                     values[key] = "Wi-Fi  [hidden]" if key == "wifi" else "Bluetooth  [hidden]"
                 elif key in ("wifi", "bt"):
@@ -258,10 +354,10 @@ def panel():
         actions.submit(media, "vol", action)
         return True
 
-    for key in ("bat", "wifi", "bt", "vol", "clock"):
+    for key in ("bat", "wifi", "bt", "vol", "theme", "clock"):
         btn = buttons[key] = Gtk.Button()
         btn.set_size_request(160, 22)
-        label = Gtk.Label(label="…", xalign=0)
+        label = Gtk.Label(label="Theme  " + look if key == "theme" else "…", xalign=0)
         label.set_ellipsize(Pango.EllipsizeMode.END)
         btn.add(label)
         btn.connect("clicked", lambda _, k=key: actions.submit(menu, k))

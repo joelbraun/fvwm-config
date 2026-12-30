@@ -11,14 +11,30 @@ case "$1" in
   display) shift; exec python3 -B "$INDIGO/display.py" "$@" ;;
   demo) exec indigo term -- "$INDIGO/demo" "$2" ;;
   wallpaper) shift; exec python3 -B "$INDIGO/wallpaper.py" "$@" ;;
+  shutdown) [ -z "${INDIGO_TEST:-}" ] || exit 1   # nested tests must not stop the host
+    exec systemctl poweroff ;;
+  theme) shift; exec flock -n "$INDIGO_RUN/theme.lock" python3 -B "$INDIGO/theme.py" "$@" ;;
   dictate) shift
     exec "${XDG_DATA_HOME:-$HOME/.local/share}/indigo-dictate/venv/bin/python" -B "$INDIGO/dictate.py" "$@" ;;
+  auto-brightness) shift; exec python3 -B "$INDIGO/autobright.py" "$@" ;;
   term) shift
     size=10.5
     if [ "${INDIGO_LARGE:-}" = 1 ]; then size=13; fi
     exec wezterm --config-file "$INDIGO/../wezterm/wezterm.lua" --config font_size="$size" --config enable_wayland=true start --always-new-process "$@" ;;
   launch) exec rofi -no-config -theme "$INDIGO_RUN/launcher.rasi" -show drun -matching fuzzy -show-icons ;;
-  idle) exec flock -n "$INDIGO_RUN/bench-idle" python3 -B "$INDIGO/status.py" idle ;;
+  idle) touch "$INDIGO_RUN/idle"   # the panel suspends if power is lost while this exists
+    exec flock -n "$INDIGO_RUN/bench-idle" python3 -B "$INDIGO/status.py" idle ;;
+  dim) [ ! -e "$INDIGO_RUN/dimmed" ] || exit 0
+    level=$(brightnessctl get)
+    low=$(($(brightnessctl max) * 3 / 10))
+    [ "$level" -gt "$low" ] || exit 0
+    echo "$level" > "$INDIGO_RUN/dimmed"
+    exec flock -n "$INDIGO_RUN/bench-idle" brightnessctl -q set "$low" ;;
+  active) rm -f "$INDIGO_RUN/idle"
+    [ -e "$INDIGO_RUN/dimmed" ] || exit 0
+    brightnessctl -q set "$(cat "$INDIGO_RUN/dimmed")"
+    rm -f "$INDIGO_RUN/dimmed"
+    if [ -f "$INDIGO_RUN/autobright.pid" ]; then kill -USR1 "$(cat "$INDIGO_RUN/autobright.pid")" 2>/dev/null || :; fi ;;
   screen-off) [ "${2-}" != locked ] || pgrep -u "$(id -u)" -x 'gtklock|swaylock' >/dev/null || exit 0
     exec flock -n "$INDIGO_RUN/bench-idle" wlopm --off '*' ;;
   screen-on) exec wlopm --on '*' ;;

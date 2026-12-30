@@ -41,6 +41,10 @@ Run `indigo display sharp` in an Indigo terminal for native 1920×1080 pixels an
 - The internal eDP/LVDS output is preferred, otherwise the first enabled output. Its existing mode is preserved. Scale defaults to 1.25. Try `INDIGO_SCALE=1.5 cow/session nested` or the enlarged 100% workaround `INDIGO_LARGE=1 INDIGO_MODE=1920x1080 cow/session nested`. Only nested tests honor INDIGO_MODE. For a physical comparison from a spare TTY use `INDIGO_SCALE=1 cow/session login` or `INDIGO_LARGE=1 cow/session login` after logging out of other desktops. Avoid concurrent CoW logins under the same UID.
 - The 100% workaround enlarges the frame, title, menu text and spacing, icon tiles, terminal, Toolchest and dock. Other clients retain their own scaling. Desktop reload re-reads the generated session file. Restart the login after editing the checkout.
 
+## Automatic brightness
+
+On machines with an ambient light sensor (through iio-sensor-proxy), the screen follows the room light. Adjust brightness as usual and it keeps your preference as an offset, saved in `~/.config/indigo-cow/auto-brightness` (or XDG_CONFIG_HOME). Run `indigo auto-brightness off` to stop it and `indigo auto-brightness on` to start again from the current level. Nested sessions never run it.
+
 ## Dictation
 
 Hold the Copilot key and speak. When you let go, Whisper transcribes on the Intel NPU and types the text into the focused window. Without `wtype`, or if the screen is locked, the text goes to the clipboard. Recording stops by itself after five minutes. Audio stays on this machine and is deleted after transcription.
@@ -55,6 +59,28 @@ indigo dictate check
 ```
 
 The check compiles the model for the NPU, which takes a minute or two and is cached in `~/.cache/indigo-dictate`. Run it again after an NPU driver update. Set `INDIGO_WHISPER` to another folder name in `models` to change the model.
+
+## Power
+
+The Power menu switches between the Performance, Balanced and Power Saver profiles (needs tuned-ppd or power-profiles-daemon), and has Suspend, Restart and Power Off. Power Saver is held automatically at 20% battery until you plug in. The screen dims 30 seconds before the idle lock. Unplugging after the idle lock suspends the machine.
+
+logind handles the power button, and its default is to shut down. For GNOME's behavior set `HandlePowerKey=suspend` in `/etc/systemd/logind.conf.d/`.
+
+## Keyring
+
+The login starts Fedora's oo7 Secret Service, which GDM unlocks with your password. Logging in by fingerprint cannot unlock it. The login also starts the desktop portals, which give apps the light or dark setting, file pickers and Flatpak secrets. It writes `~/.config/xdg-desktop-portal/indigo-portals.conf`, which only this desktop uses. Browser screen sharing also needs `xdg-desktop-portal-wlr`.
+
+## Password prompts
+
+With `mate-polkit` installed, the login starts its agent, so apps can ask for your password or fingerprint. Without it those requests fail.
+
+## Touchpad
+
+The login applies GNOME's click method and tap-to-click settings, so by default a two-finger click or tap is a right-click. After changing them with GNOME Settings or `gsettings` (org.gnome.desktop.peripherals.touchpad), log in again. Scroll direction and speed keep the hardware defaults.
+
+## Light and dark
+
+Click the Theme row in the dock, use Desktop, Customize, Light / Dark, or run `indigo theme light` or `indigo theme dark`. Windows stay open while the panels restart. The choice is saved in `~/.config/indigo-cow/theme` (or XDG_CONFIG_HOME). It also sets the desktop-wide color preference that GTK apps and Firefox follow, which GNOME shares. xterm keeps its light colors.
 
 ## Wallpapers
 

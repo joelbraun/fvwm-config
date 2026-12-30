@@ -22,7 +22,7 @@ def hosts():
             ("cowbuttons:Toolchest", "cowbuttons:Indigo")}
 
 
-def apply(profile, directory):
+def apply(profile, directory, restart=False):
     focused = next((w["id"] for w in cow("show", "-a", "window") if w["focused"]
                     and w["app_id"] not in ("cowbuttons", "cowpager", "indigo-status")), None)
     sharp = profile == "sharp"
@@ -37,12 +37,17 @@ def apply(profile, directory):
     # The session supervisor recreates these two hosts from the new files.
     expected = {"cowbuttons:Toolchest": 150 if sharp else 120,
                 "cowbuttons:Indigo": 200 if sharp else 160}
+    closed = set()
     for title, host in hosts().items():
-        if host["width"] != expected[title]:
+        if restart or host["width"] != expected[title]:
+            closed.add(host["id"])
             cow("winops", "-t", "#" + host["id"], "-c")
     for _ in range(25):
         time.sleep(.2)
-        if {t: w["width"] for t, w in hosts().items()} == expected:
+        panels = hosts()
+        if closed & {w["id"] for w in panels.values()}:
+            continue
+        if {t: w["width"] for t, w in panels.items()} == expected:
             clients = cow("show", "-a", "window")
             if not {"indigo-status", "cowpager"}.issubset({w["app_id"] for w in clients}):
                 continue
@@ -50,6 +55,12 @@ def apply(profile, directory):
                 cow("focus", "-t", "#" + focused)
             return size
     raise RuntimeError("Indigo panels did not resize")
+
+
+def redraw():
+    """Redraw everything in the saved theme, keeping the display profile and windows."""
+    directory = Path(os.environ["INDIGO_RUN"])
+    apply((directory / "profile").read_text().strip(), directory, True)
 
 
 if __name__ == "__main__":

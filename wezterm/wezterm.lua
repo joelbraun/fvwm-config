@@ -31,6 +31,46 @@ config.colors = {
   },
 }
 
+-- The CoW session names its theme in a file. FVWM has none and stays light.
+local run = os.getenv 'INDIGO_RUN'
+if run then
+  local path = run .. '/theme'
+  wezterm.add_to_config_reload_watch_list(path)
+  local file = io.open(path)
+  if file then
+    if file:read '*l' == 'dark' then
+      config.colors = {
+        foreground    = '#d5dbe0',
+        background    = '#1b2026',
+        cursor_bg     = '#d2aaa0',
+        cursor_fg     = '#000000',
+        cursor_border = '#d2aaa0',
+        selection_bg  = '#7d4f49',
+        selection_fg  = '#ffffff',
+        scrollbar_thumb = '#3f4852',
+        split         = '#56616c',
+        ansi = {
+          '#2e353d', '#e07a6c', '#86bd7c', '#d0ae5c',
+          '#7fa3dc', '#c08fcb', '#74b9c4', '#c3ccd3',
+        },
+        brights = {
+          '#7b8894', '#f09a8c', '#a2d498', '#e6c878',
+          '#a0bdec', '#d6abdf', '#93d0da', '#f0f3f5',
+        },
+        tab_bar = {
+          background = '#242b36',
+          active_tab   = { bg_color = '#7d4f49', fg_color = '#ffffff', italic = true },
+          inactive_tab = { bg_color = '#2e353d', fg_color = '#aab4bd', italic = true },
+          inactive_tab_hover = { bg_color = '#46505b', fg_color = '#ffffff', italic = true },
+          new_tab       = { bg_color = '#242b36', fg_color = '#aab4bd' },
+          new_tab_hover = { bg_color = '#46505b', fg_color = '#ffffff' },
+        },
+      }
+    end
+    file:close()
+  end
+end
+
 config.font = wezterm.font_with_fallback { 'DejaVu Sans Mono' }
 config.font_size = 10.5
 
@@ -42,7 +82,7 @@ config.initial_cols = 80
 config.initial_rows = 24
 config.audible_bell = 'Disabled'
 config.visual_bell = { fade_in_duration_ms = 40, fade_out_duration_ms = 80 }
-config.colors.visual_bell = '#d2aaa0'
+config.colors.visual_bell = config.colors.selection_bg
 config.check_for_updates = false
 
 return config

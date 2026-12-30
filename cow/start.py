@@ -12,10 +12,13 @@ import time
 import traceback
 import sys
 
+import theme
+
 ROOT = Path(__file__).resolve().parent
 TEST = os.getenv("INDIGO_TEST")
 LARGE = os.getenv("INDIGO_LARGE") == "1"
 spawn = asyncio.create_subprocess_exec
+POLKIT_AGENT = "/usr/libexec/polkit-mate-authentication-agent-1"
 
 
 def preference():
@@ -67,8 +70,10 @@ def iconbox(width):
 def render(directory, width, height):
     # CoW tiles at intrinsic size. Its SVG decoder flattens this gradient.
     from status import net
-    net.gradient_png(str(directory / "indigo.png"), width, height)
-    config = (ROOT / "cow.conf").read_text().replace("@ICONS@", str(ROOT.parent / "fvwm/icons"))
+    look = theme.saved()
+    net.gradient_png(str(directory / "indigo.png"), width, height,
+                     theme.GRADIENT if look == "dark" else None)
+    config = theme.tint((ROOT / "cow.conf").read_text(), look).replace("@ICONS@", str(ROOT.parent / "fvwm/icons"))
     config = config.replace("@BOX@", iconbox(width))
     if LARGE:
         for key, old, new in (("border.width",6,8), ("titlebar.height",22,28),
@@ -90,17 +95,24 @@ def render(directory, width, height):
 
 def modules(directory):
     from chest import build
-    build(ROOT / "toolchest", directory, LARGE)
-    dock = (ROOT / "dock").read_text()
+    look = theme.saved()
+    build(ROOT / "toolchest", directory, LARGE, look)
+    dock = theme.tint((ROOT / "dock").read_text(), look)
     if LARGE:
-        dock = dock.replace("160 height 110", "200 height 140").replace("160 height 120", "200 height 150")
+        dock = dock.replace("160 height 132", "200 height 168").replace("160 height 120", "200 height 150")
     (directory / "dock").write_text(dock)
-    theme = (ROOT.parent / "rofi/irix.rasi").read_text()
+    rasi = theme.tint((ROOT.parent / "rofi/irix.rasi").read_text(), look)
     if LARGE:
         import re
-        theme = theme.replace("Bold Italic 11", "Bold Italic 14")
-        theme = re.sub(r"(\d+)px", lambda m: f"{round(int(m[1]) * 1.25)}px", theme)
-    (directory / "launcher.rasi").write_text(theme)
+        rasi = rasi.replace("Bold Italic 11", "Bold Italic 14")
+        rasi = re.sub(r"(\d+)px", lambda m: f"{round(int(m[1]) * 1.25)}px", rasi)
+    (directory / "launcher.rasi").write_text(rasi)
+    for file in ("pager", "gtklock.css"):
+        (directory / file).write_text(theme.tint((ROOT / file).read_text(), look))
+    if look == "dark":   # keep the focused window visible on the active page
+        pager = directory / "pager"
+        pager.write_text(pager.read_text().replace("page.active.bg 0x7d4f49", "page.active.bg 0x4b4348"))
+    (directory / "theme").write_text(look)
     (directory / "profile").write_text("sharp" if LARGE else "scaled")
 
 
@@ -110,7 +122,8 @@ def lockers():
     if not shutil.which("gtklock"):
         return [swaylock]
     who = f"{os.getenv('USER', '')}@{socket.gethostname().split('.')[0]} -".replace("%", "%%")
-    command = ["gtklock", "--config", "/dev/null", "--style", str(ROOT / "gtklock.css"),
+    style = Path(os.getenv("INDIGO_RUN", "")) / "gtklock.css"
+    command = ["gtklock", "--config", "/dev/null", "--style", str(style if style.is_file() else ROOT / "gtklock.css"),
                "--layout", str(ROOT / "gtklock.ui"),
                # The layout shows the time format first, then this name before "Password:".
                "--time-format", "%a %b %e  %l:%M %p", "--date-format", who,
@@ -120,6 +133,27 @@ def lockers():
     if background.is_file():
         command += ["--background", str(background)]
     return [tuple(command), swaylock]
+
+
+async def desktop_services():
+    """Start what GNOME's own session targets would. Failures must not stop the login."""
+    portals = preference().parents[1] / "xdg-desktop-portal/indigo-portals.conf"
+    try:
+        portals.parent.mkdir(parents=True, exist_ok=True)
+        portals.write_text((ROOT / "indigo-portals.conf").read_text())
+        # Keyring prompts and portals need to know the display and desktop.
+        await (await spawn("dbus-update-activation-environment", "--systemd", "WAYLAND_DISPLAY",
+                           "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE")).wait()
+        # Portals only run while graphical-session.target is active, and it cannot be
+        # started directly. This unit holds it and ends when this process does.
+        await (await spawn("systemd-run", "--user", "--quiet", "--collect", "--unit=indigo-session",
+                           "--property=BindsTo=graphical-session.target",
+                           "--property=Before=graphical-session.target",
+                           "waitpid", str(os.getpid()))).wait()
+        # The keyring must start within two minutes to receive the password from GDM.
+        await spawn("systemctl", "--user", "--no-block", "start", "oo7-daemon.service")
+    except OSError:
+        traceback.print_exc()
 
 
 class Locker:
@@ -167,6 +201,9 @@ async def start(directory):
     global LARGE
     os.environ["INDIGO_RUN"] = str(directory)
     LARGE = use_large_profile()
+    if not TEST:
+        # Apps keep their GNOME behavior, while portals pick indigo-portals.conf.
+        os.environ["XDG_CURRENT_DESKTOP"] = "Indigo:GNOME"
     if TEST == "smoke":
         return await (await spawn("cow", "-n", "-c", ROOT / "smoke.conf")).wait()
     protocols = subprocess.check_output(["wayland-info"], text=True)
@@ -182,7 +219,9 @@ async def start(directory):
         wm = await spawn("cow", "-n", "-c", config)
         tasks = [asyncio.create_task(wm.wait())]
         if not TEST:
-            idle = await spawn("swayidle", "-w", "timeout", "600", "indigo idle",
+            await desktop_services()
+            idle = await spawn("swayidle", "-w", "timeout", "600", "indigo idle", "resume", "indigo active",
+                              "timeout", "570", "indigo dim", "resume", "indigo active",
                                # Power the panel off after 3 idle minutes if locked by hand,
                               # or just after the idle lock, and back on with input.
                               "timeout", "180", "indigo screen-off locked", "resume", "indigo screen-on",
@@ -190,6 +229,12 @@ async def start(directory):
                               "lock", "indigo lock", "before-sleep", "indigo lock",
                               "after-resume", "indigo screen-on")
             tasks.append(asyncio.create_task(idle.wait()))
+            # Optional, so it is not in tasks: losing it must not end the session.
+            await spawn("setpriv", "--pdeathsig", "TERM", "indigo", "auto-brightness")
+            await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / "touchpad.py")
+            # Shows the system's password prompts, which GNOME Shell does itself.
+            if os.access(POLKIT_AGENT, os.X_OK):
+                await spawn("setpriv", "--pdeathsig", "TERM", POLKIT_AGENT)
         for _ in range(100):
             if wm.returncode is not None:
                 raise RuntimeError("CoW stopped during startup")
