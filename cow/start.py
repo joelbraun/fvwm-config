@@ -99,7 +99,7 @@ def modules(directory):
     build(ROOT / "toolchest", directory, LARGE, look)
     dock = theme.tint((ROOT / "dock").read_text(), look)
     if LARGE:
-        dock = dock.replace("160 height 154", "200 height 196").replace("160 height 120", "200 height 150")
+        dock = dock.replace("160 height 176", "200 height 224").replace("160 height 120", "200 height 150")
     (directory / "dock").write_text(dock)
     rasi = theme.tint((ROOT.parent / "rofi/irix.rasi").read_text(), look)
     if LARGE:
@@ -189,6 +189,40 @@ class Locker:
             writer.close()
 
 
+def idle_command():
+    return ("swayidle", "-w", "timeout", "600", "indigo idle", "resume", "indigo active",
+            "timeout", "570", "indigo dim", "resume", "indigo active",
+            # On battery, dim, then lock and power the panel off, after 5 minutes.
+            "timeout", "270", "indigo dim battery", "resume", "indigo active",
+            "timeout", "300", "indigo screen-off battery", "resume", "indigo screen-on",
+            # Power the panel off after 3 idle minutes if locked by hand,
+            # or just after the idle lock, and back on with input.
+            "timeout", "180", "indigo screen-off locked", "resume", "indigo screen-on",
+            "timeout", "610", "indigo screen-off", "resume", "indigo screen-on",
+            "lock", "indigo lock", "before-sleep", "indigo lock",
+            "after-resume", f"indigo screen-on; kill -USR2 {os.getpid()}")
+
+
+async def watch_idle():
+    """Run swayidle, and restart it after each resume from sleep.
+
+    Its timeouts fire once until there is input, so a machine that woke by itself
+    would otherwise stay awake. Returns if swayidle ends for any other reason.
+    """
+    resumed = asyncio.Event()
+    asyncio.get_running_loop().add_signal_handler(signal.SIGUSR2, resumed.set)
+    while True:
+        resumed.clear()
+        child = await spawn(*idle_command())
+        ended, wake = asyncio.create_task(child.wait()), asyncio.create_task(resumed.wait())
+        await asyncio.wait((ended, wake), return_when=asyncio.FIRST_COMPLETED)
+        wake.cancel()
+        if ended.done():
+            return child.returncode
+        child.terminate()
+        await ended
+
+
 async def buttons(config):
     # Closing a utility window must never log out or lose unrelated clients.
     while True:
@@ -220,19 +254,12 @@ async def start(directory):
         tasks = [asyncio.create_task(wm.wait())]
         if not TEST:
             await desktop_services()
-            idle = await spawn("swayidle", "-w", "timeout", "600", "indigo idle", "resume", "indigo active",
-                              "timeout", "570", "indigo dim", "resume", "indigo active",
-                               # Power the panel off after 3 idle minutes if locked by hand,
-                              # or just after the idle lock, and back on with input.
-                              "timeout", "180", "indigo screen-off locked", "resume", "indigo screen-on",
-                              "timeout", "610", "indigo screen-off", "resume", "indigo screen-on",
-                              "lock", "indigo lock", "before-sleep", "indigo lock",
-                              "after-resume", "indigo screen-on")
-            tasks.append(asyncio.create_task(idle.wait()))
+            tasks.append(asyncio.create_task(watch_idle()))
             # Optional, so it is not in tasks: losing it must not end the session.
             await spawn("setpriv", "--pdeathsig", "TERM", "indigo", "auto-brightness")
             await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / "touchpad.py")
-            await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / "tray.py")
+            for helper in ("tray.py", "messages.py"):
+                await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / helper)
             # Shows the system's password prompts, which GNOME Shell does itself.
             if os.access(POLKIT_AGENT, os.X_OK):
                 await spawn("setpriv", "--pdeathsig", "TERM", POLKIT_AGENT)

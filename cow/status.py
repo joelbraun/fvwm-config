@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import time
+import messages
 import theme as themes
 import tray
 from concurrent.futures import ThreadPoolExecutor
@@ -168,6 +169,8 @@ def menu(row):
     if row == "theme":
         # Detached, because redrawing restarts this panel.
         return net.spawn("indigo", "theme", "toggle")
+    if row == "msgs":
+        return messages.menu(choice)
     if row == "apps":
         return tray.menu(choice)
     if row == "clock":
@@ -204,6 +207,39 @@ def menu(row):
     choice("Wi-Fi", [("Toggle radio", net.wifi_toggle), ("Disconnect", net.wifi_disconnect)] +
            [(f"{n['ssid']}  {n['sig']}%  {n['sec']}", lambda n=n: net.wifi_connect(n["ssid"].encode().hex()))
             for n in net.scan()])
+
+
+def face(key, value):
+    """(icon name, text) for a dock row. The icon replaces the row's name where the rest is clear."""
+    name, _, rest = value.partition("  ")
+    words = f"{name} {'N/A' if rest == 'n/a' else rest.title()}"   # "Wi-Fi  not connected" reads "Wi-Fi Not Connected"
+    if key == "bat":
+        if not rest[:1].isdigit():
+            return "ac-adapter-symbolic", "AC Power"
+        level = round(int(rest.split("%")[0]) / 10) * 10
+        state = "-charging" if "charging" in rest else "-plugged-in" if rest.endswith("AC") else ""
+        if level == 100 and state == "-charging":
+            state = "-charged"
+        return f"battery-level-{level}{state}-symbolic", rest.replace("charging", "Charging")
+    if key == "wifi":
+        if name == "Wired":
+            return "network-wired-symbolic", rest
+        idle = rest in ("off", "not connected", "n/a", "[hidden]")
+        icon = {"off": "disabled", "n/a": "disabled", "not connected": "offline"}.get(rest, "signal-excellent")
+        return f"network-wireless-{icon}-symbolic", words if idle else rest
+    if key == "bt":
+        return (f"bluetooth-{'disabled' if rest in ('off', 'n/a') else 'active'}-symbolic",
+                words if rest in ("on", "off", "n/a", "[hidden]") else rest)
+    if key == "vol":
+        if not rest[:1].isdigit():
+            return "audio-volume-muted-symbolic", words
+        level = int(rest.split("%")[0])
+        return f"audio-volume-{'low' if level < 34 else 'medium' if level < 67 else 'high'}-symbolic", rest
+    if key == "theme":
+        return ("weather-clear-night-symbolic", "Dark Theme") if rest == "dark" else ("weather-clear-symbolic", "Light Theme")
+    if key == "msgs":
+        return f"mail-{'read' if value.startswith('No ') else 'unread'}-symbolic", value
+    return {"apps": "view-list-bullet-symbolic", "clock": "preferences-system-time-symbolic"}[key], value
 
 
 NM = "org.freedesktop.NetworkManager"
@@ -281,17 +317,24 @@ def panel():
     saver = Saver(profiles)
     pool = ThreadPoolExecutor(1)
     actions = ThreadPoolExecutor(1)
-    buttons = {}
+    buttons, images, labels, shown = {}, {}, {}, {}
     pending = set()
     busy = False
     timer = None
+
+    def show(key, value):
+        if shown.get(key) != value:
+            shown[key] = value
+            icon, label = face(key, value)
+            images[key].set_from_icon_name(icon, Gtk.IconSize.MENU)
+            labels[key].set_text(label)
+            buttons[key].get_accessible().set_name(value)
 
     def update(values, low):
         nonlocal busy
         for key, value in values.items():
             button = buttons[key]
-            if button.get_child().get_text() != value:
-                button.get_child().set_text(value)
+            show(key, value)
             if key == "bat":
                 ctx = button.get_style_context()
                 if low != ctx.has_class("low"):
@@ -339,7 +382,7 @@ def panel():
 
     def fallback():
         schedule("bat", "clock", "bt", "wifi")
-        if pulse.poll() is not None or buttons["vol"].get_child().get_text() == "…":
+        if pulse.poll() is not None or "vol" not in shown:
             schedule("vol")
         GLib.timeout_add(int(30050 - time.time() % 30 * 1000), fallback)
 
@@ -358,12 +401,19 @@ def panel():
         actions.submit(media, "vol", action)
         return True
 
-    for key in ("bat", "wifi", "bt", "vol", "apps", "theme", "clock"):
+    for key in ("bat", "wifi", "bt", "vol", "msgs", "apps", "theme", "clock"):
         btn = buttons[key] = Gtk.Button()
         btn.set_size_request(160, 22)
-        label = Gtk.Label(label="Theme  " + look if key == "theme" else "…", xalign=0)
+        label = labels[key] = Gtk.Label(label="…", xalign=0)
         label.set_ellipsize(Pango.EllipsizeMode.END)
-        btn.add(label)
+        image = images[key] = Gtk.Image()
+        image.set_pixel_size(18 if large else 14)
+        row = Gtk.Box(spacing=8 if large else 6)
+        row.pack_start(image, False, False, 0)
+        row.pack_start(label, True, True, 0)
+        btn.add(row)
+        if key == "theme":
+            show(key, "Theme  " + look)
         btn.connect("clicked", lambda _, k=key: actions.submit(menu, k))
         if key == "vol":
             btn.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
@@ -416,13 +466,16 @@ def panel():
 
     def background(*_):
         label, attention = tray.text(tray.items())
-        buttons["apps"].get_child().set_text(label)
+        show("apps", label)
         ctx = buttons["apps"].get_style_context()
         (ctx.add_class if attention else ctx.remove_class)("attention")
 
     watch = Gio.File.new_for_path(str(tray.state())).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
     watch.connect("changed", background)
     background()
+    inbox = Gio.File.new_for_path(str(messages.state())).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+    inbox.connect("changed", lambda *_: show("msgs", messages.text(messages.missed())))
+    show("msgs", messages.text(messages.missed()))
     win.show_all()
     size = dimensions()
     win.get_screen().connect("monitors-changed", resize)

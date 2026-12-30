@@ -62,13 +62,17 @@ The check compiles the model for the NPU, which takes a minute or two and is cac
 
 ## Power
 
-The Power menu switches between the Performance, Balanced and Power Saver profiles (needs tuned-ppd or power-profiles-daemon), and has Suspend, Restart and Power Off. Power Saver is held automatically at 20% battery until you plug in. The screen dims 30 seconds before the idle lock. Unplugging after the idle lock suspends the machine.
+The Power menu switches between the Performance, Balanced and Power Saver profiles (needs tuned-ppd or power-profiles-daemon), and has Suspend, Restart and Power Off. Power Saver is held automatically at 20% battery until you plug in. The screen dims 30 seconds before the idle lock, or before it turns off on battery. Unplugging after the idle lock suspends the machine.
 
 logind handles the power button, and its default is to shut down. For GNOME's behavior set `HandlePowerKey=suspend` in `/etc/systemd/logind.conf.d/`.
 
 ## Keyring
 
 The login starts Fedora's oo7 Secret Service, which GDM unlocks with your password. Logging in by fingerprint cannot unlock it. The login also starts the desktop portals, which give apps the light or dark setting, file pickers and Flatpak secrets. It writes `~/.config/xdg-desktop-portal/indigo-portals.conf`, which only this desktop uses. Browser screen sharing also needs `xdg-desktop-portal-wlr`.
+
+## Messages
+
+App notifications appear in the top right corner. Click one to open it, or use its buttons. Urgent ones stay until dismissed. Ones you miss, including while the screen is locked, are counted in the dock's Messages row until you read or clear them. They are forgotten at logout.
 
 ## Background apps
 
@@ -96,7 +100,7 @@ With gtklock installed, Super+L, the idle timeout and suspend copy the FVWM sess
 
 The display powers off after 3 idle minutes when locked with Super+L, or 10 seconds after the idle lock (needs `wlopm`), and comes back on any key or pointer movement.
 
-On battery, 10 idle minutes also suspends the machine after locking. On AC it only locks. Applications that inhibit idle (such as video players) hold both off, but background audio or downloads may not.
+On battery, the screen locks and powers off after 5 idle minutes, and 10 suspends the machine. The idle timers start again after each resume, so a machine that wakes by itself goes back to sleep. On AC it only locks. Applications that inhibit idle (such as video players) hold both off, but background audio or downloads may not.
 
 ## Recovery and removal
 

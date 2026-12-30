@@ -3,12 +3,14 @@ import json
 import os
 from pathlib import Path
 import runpy
+import signal
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 import bench
+import messages
 import screenshot
 import start
 import status
@@ -62,7 +64,7 @@ class Desktop(unittest.TestCase):
             start.preference().write_text("sharp\n")
             self.assertTrue(start.use_large_profile())
             start.modules(Path(tmp))
-            self.assertIn("200 height 196", Path(tmp, "dock").read_text())
+            self.assertIn("200 height 224", Path(tmp, "dock").read_text())
             self.assertIn("cell 150 38", Path(tmp, "toolchest").read_text())
             self.assertIn("Italic 14", Path(tmp, "launcher.rasi").read_text())
             os.environ["INDIGO_SCALE"] = "1.25"
@@ -270,6 +272,33 @@ class Desktop(unittest.TestCase):
             bench.watts([row|dict(Wh=40) for row in rows])
 
 
+class Faces(unittest.TestCase):
+    def test_icons_exist_and_words_stay_clear(self):
+        cases = {("bat", "Battery  100%  charging"): "100%  Charging", ("bat", "Battery  7%"): "7%", ("bat", "Power  AC"): "AC Power",
+                 ("bat", "Battery  55%  AC"): "55%  AC", ("wifi", "Wi-Fi  Home"): "Home", ("wifi", "Wi-Fi  off"): "Wi-Fi Off",
+                 ("wifi", "Wi-Fi  not connected"): "Wi-Fi Not Connected", ("wifi", "Wired  LAN"): "LAN",
+                 ("bt", "Bluetooth  on"): "Bluetooth On", ("bt", "Bluetooth  Buds"): "Buds", ("bt", "Bluetooth  off"): "Bluetooth Off",
+                 ("vol", "Volume  40%"): "40%", ("vol", "Volume  100%"): "100%", ("vol", "Volume  muted"): "Volume Muted",
+                 ("theme", "Theme  dark"): "Dark Theme", ("theme", "Theme  light"): "Light Theme",
+                 ("msgs", "No Messages"): "No Messages", ("msgs", "2 Messages"): "2 Messages",
+                 ("apps", "No Background Items"): "No Background Items", ("clock", "Tue 4:10 PM"): "Tue 4:10 PM"}
+        for (key, value), label in cases.items():
+            icon, shown = status.face(key, value)
+            self.assertEqual(shown, label)
+            self.assertTrue(list(Path("/usr/share/icons/Adwaita").glob(f"symbolic/*/{icon}.svg")), icon)
+
+
+class Messages(unittest.TestCase):
+    def test_untrusted_text_and_timing(self):
+        self.assertEqual(messages.plain("<b>Hi</b> &amp; <a href='x'>bye</a><br/>1 < 2"), "Hi & bye\n1 < 2")
+        self.assertEqual(messages.pairs(["default", "Open", "r", "Reply"]), ("default", [("r", "Reply")]))
+        self.assertEqual(messages.pairs([]), (None, []))
+        self.assertIsNone(messages.lifetime(2, 5000))
+        self.assertIsNone(messages.lifetime(1, 0))
+        self.assertEqual([messages.lifetime(1, t) for t in (-1, 100, 5000, 900000)], [7, 3, 5, 30])
+        self.assertEqual([messages.text([{}] * n) for n in (0, 1, 2)], ["No Messages", "1 Message", "2 Messages"])
+
+
 class Tray(unittest.TestCase):
     def test_row_text(self):
         row = lambda name, attention=False: dict(name=name, attention=attention)
@@ -362,6 +391,46 @@ class Power(unittest.TestCase):
         with patch.object(net, "supply_attr", side_effect=lambda _, k: values[k]):
             self.assertEqual(status.remaining(dict(status="Discharging", bats=[dict(name="BAT0")])), "3:45 remaining")
             self.assertEqual(status.remaining(dict(status="Charging", bats=[dict(name="BAT0")])), "2:30 until full")
+
+
+class Idle(unittest.TestCase):
+    def test_restarts_after_resume_only(self):
+        async def test():
+            started = []
+            async def fake(*command):
+                started.append(command)
+                script = "sleep 9" if len(started) == 1 else "exit 3"
+                child = await asyncio.create_subprocess_exec("sh", "-c", "exec " + script if len(started) == 1 else script)
+                if len(started) == 1:
+                    asyncio.get_running_loop().call_later(.1, os.kill, os.getpid(), signal.SIGUSR2)
+                return child
+            with patch.object(start, "spawn", fake):
+                self.assertEqual(await asyncio.wait_for(start.watch_idle(), 5), 3)
+            self.assertEqual(len(started), 2)
+        asyncio.run(test())
+
+    def test_battery_screen_off(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            log = root / "log"
+            for name in ("indigo", "wlopm"):
+                tool = root / "bin" / name
+                tool.write_text(f'#!/bin/sh\necho {name} "$@" >> "{log}"\n[ {name} != indigo ] || exit ${{LOCK_FAILS:-0}}\n')
+                tool.chmod(0o755)
+            supply = root / "supply/AC"
+            supply.mkdir(parents=True)
+            (supply / "type").write_text("Mains\n")
+            env = dict(os.environ, PATH=f"{root / 'bin'}:{os.environ['PATH']}", INDIGO_RUN=tmp,
+                       INDIGO_SUPPLY=str(root / "supply"))
+            def run(online, **more):
+                log.write_text("")
+                (supply / "online").write_text(online)
+                subprocess.run([start.ROOT / "bin/indigo", "screen-off", "battery"], env=env | more)
+                return log.read_text().splitlines()
+            self.assertEqual(run("1"), [])
+            self.assertEqual(run("0"), ["indigo lock", "wlopm --off *"])
+            self.assertEqual(run("0", LOCK_FAILS="1"), ["indigo lock"])
 
 
 class Dictation(unittest.TestCase):

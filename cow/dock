@@ -4,7 +4,7 @@ panel Indigo {
     grid 2 1
     bg 0xa8b4bd
     row {
-        external "indigo panel" app_id indigo-status width 160 height 154 frame 0 respawn true
+        external "indigo panel" app_id indigo-status width 160 height 176 frame 0 respawn true
     }
     row {
         external "cowpager -f \"$INDIGO_RUN/pager\"" app_id cowpager width 160 height 120 frame 1 respawn true
