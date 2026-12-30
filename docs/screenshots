@@ -195,7 +195,7 @@ def main():
             for name, color in (("Harbor", "#35586b"), ("Meadow", "#5b7a4e")):
                 subprocess.run(["magick", "-size", "640x640", f"xc:{color}", home / f"Pictures/Wallpapers/{name}.png"], check=True)
             Path(tmp, "bus.conf").write_text(BUS)
-            keep = {k: v for k, v in os.environ.items() if not k.startswith(("OCTANT", "INDIGO", "XDG_CONFIG", "XDG_DATA_HOME", "XDG_CACHE"))}
+            keep = {k: v for k, v in os.environ.items() if not k.startswith(("OCTANT", "XDG_CONFIG", "XDG_DATA_HOME", "XDG_CACHE"))}
             env = keep | dict(HOME=str(home), USER="user", OCTANT_THEME=look, OCTANT_REDACT="1", OCTANT_MODE="1920x1080",
                               OCTANT_SCALE="1.25", GSETTINGS_BACKEND="memory", GIO_USE_VFS="local", GTK_USE_PORTAL="0",
                               NO_AT_BRIDGE="1", GTK_A11Y="none", ADW_DISABLE_PORTAL="1", ADW_DEBUG_COLOR_SCHEME=f"prefer-{look}")
