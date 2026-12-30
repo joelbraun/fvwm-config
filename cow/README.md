@@ -84,7 +84,7 @@ With `mate-polkit` installed, the login starts its agent, so apps can ask for yo
 
 ## Touchpad
 
-The login applies GNOME's click method and tap-to-click settings, so by default a two-finger click or tap is a right-click. After changing them with GNOME Settings or `gsettings` (org.gnome.desktop.peripherals.touchpad), log in again. Scroll direction and speed keep the hardware defaults.
+The login applies GNOME's click method, tap-to-click and natural scrolling settings, so by default a two-finger click or tap is a right-click and content follows your fingers. After changing them with GNOME Settings or `gsettings` (org.gnome.desktop.peripherals.touchpad), log in again. Scroll speed and the mouse wheel keep the hardware defaults.
 
 ## Light and dark
 

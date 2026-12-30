@@ -1,4 +1,4 @@
-"""Apply GNOME's touchpad click settings through River. CoW leaves hardware defaults.
+"""Apply GNOME's touchpad click and scroll settings through River. CoW leaves hardware defaults.
 
 Speaks just enough of the Wayland wire format for river_libinput_config_v1, whose
 numbers below come from River 0.5.1's protocol files. Stays running for hotplug.
@@ -11,15 +11,18 @@ import sys
 
 CLICK = {"areas": 1, "fingers": 2, "none": 0}
 # Requests and events of river_libinput_device_v1.
-SET_TAP, SET_CLICK = 2, 13
+SET_TAP, SET_NATURAL, SET_CLICK = 2, 11, 13
 REMOVED, TAP_SUPPORT, TAP_CURRENT, CLICK_SUPPORT, CLICK_CURRENT = 0, 5, 7, 31, 33
+NATURAL_SUPPORT, NATURAL_CURRENT = 25, 27
+CURRENT = {TAP_CURRENT: "tap", NATURAL_CURRENT: "natural", CLICK_CURRENT: "click"}
 
 
 def wanted():
     def get(key):
         return subprocess.run(["gsettings", "get", "org.gnome.desktop.peripherals.touchpad", key],
                               capture_output=True, text=True, timeout=5).stdout.strip().strip("'")
-    return {"tap": int(get("tap-to-click") != "false"), "click": CLICK.get(get("click-method"))}
+    return {"tap": int(get("tap-to-click") != "false"), "click": CLICK.get(get("click-method")),
+            "natural": int(get("natural-scroll") != "false")}
 
 
 def message(obj, opcode, body=b""):
@@ -37,6 +40,7 @@ class Client:
     def __init__(self, send, want, log=print):
         self.send, self.want, self.log = send, want, log
         self.next, self.devices, self.results, self.found = 5, set(), {}, set()
+        self.pads = set()   # only touchpads support tapping, which River reports first
         send(message(1, 1, struct.pack("=I", self.REGISTRY)))
 
     def bind(self, name, interface, new):
@@ -67,13 +71,17 @@ class Client:
         elif obj in self.devices:
             if opcode == REMOVED:
                 self.devices.discard(obj)
+                self.pads.discard(obj)
                 self.send(message(obj, 0))
             elif opcode == TAP_SUPPORT and value:
+                self.pads.add(obj)
                 self.set(obj, SET_TAP, self.want["tap"], "tap")
+            elif opcode == NATURAL_SUPPORT and value and obj in self.pads:
+                self.set(obj, SET_NATURAL, self.want["natural"], "natural")
             elif opcode == CLICK_SUPPORT and self.want["click"] and value & self.want["click"]:
                 self.set(obj, SET_CLICK, self.want["click"], "click")
-            elif opcode in (TAP_CURRENT, CLICK_CURRENT):
-                self.log("current", "tap" if opcode == TAP_CURRENT else "click", value)
+            elif opcode in CURRENT:
+                self.log("current", CURRENT[opcode], value)
         elif obj in self.results:
             self.log(self.results.pop(obj), ("applied", "unsupported", "invalid")[opcode])
 

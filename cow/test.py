@@ -329,7 +329,7 @@ class Touchpad(unittest.TestCase):
         import struct
         import touchpad
         sent = []
-        c = touchpad.Client(sent.append, dict(tap=1, click=2), lambda *_: None)
+        c = touchpad.Client(sent.append, dict(tap=1, click=2, natural=1), lambda *_: None)
         u = lambda n: struct.pack("=I", n)
         for n, name in ((9, "river_libinput_config_v1"), (8, "river_input_manager_v1")):
             c.event(2, 0, u(n) + touchpad.string(name) + u(2))
@@ -340,8 +340,10 @@ class Touchpad(unittest.TestCase):
         for device, fingers, methods in ((mouse, 0, 0), (pad, 5, 3)):
             c.event(4, 1, u(device))
             c.event(device, touchpad.TAP_SUPPORT, u(fingers))
+            c.event(device, touchpad.NATURAL_SUPPORT, u(1))   # mice support it too
             c.event(device, touchpad.CLICK_SUPPORT, u(methods))
-        self.assertEqual(sent, [touchpad.message(pad, 2, u(5) + u(1)), touchpad.message(pad, 13, u(6) + u(2))])
+        self.assertEqual(sent, [touchpad.message(pad, 2, u(5) + u(1)), touchpad.message(pad, 11, u(6) + u(1)),
+                                touchpad.message(pad, 13, u(7) + u(2))])
 
 
 class Theme(unittest.TestCase):
