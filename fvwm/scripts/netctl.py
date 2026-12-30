@@ -118,7 +118,7 @@ def send(*cmds):
 
 
 def alert(text):
-    """A plain IRIX-coloured dialog that doesn't grab the keyboard."""
+    """A plain slate dialog that doesn't grab the keyboard."""
     spawn("xmessage", "-center", "-title", "System Alert",
           "-bg", "#b4c0c8", "-fg", "black", "-buttons", "OK", text)
 
@@ -615,7 +615,7 @@ def show_calendar():
             parts.append(cell)
         lines.append("   ".join(parts))
     header = f'<span font="Nimbus Sans Bold Italic 13">{today.strftime("%A, %B %-d %Y")}</span>'
-    body = header + "\n\n" + "\n".join(lines)
+    body = header + "\n\n" + "\n".join(lines) + "\n"   # rofi sizes the box a little short for the tall header
     spawn("rofi", "-markup", "-theme-str",
           'textbox { font: "DejaVu Sans Mono 10"; padding: 8px 12px; } '
           'window { width: 640px; }', "-e", body)
@@ -635,7 +635,7 @@ def screen_size():
 
 
 def gradient_png(path, width, height, stops=None):
-    """Indigo Magic vertical gradient, same stops as irix-bg.svg."""
+    """Octant vertical gradient, same stops as octant-bg.svg."""
     stops = stops or [(0.0, (0x23, 0x2c, 0x55)), (0.45, (0x4b, 0x5a, 0x8a)),
                       (0.8, (0x85, 0x90, 0xb4)), (1.0, (0xae, 0xb2, 0xcc))]
     rows = []
@@ -668,14 +668,14 @@ def lock_image():
 
 
 def lock():
-    """Lock with xsecurelock, styled as a 4Dwm dialog over the gradient.
+    """Lock with xsecurelock, styled to match over the gradient.
 
     xsecurelock does the security-critical part (grabs, PAM); we only pick
     colours, font and a saver that paints the background.
     """
     lock_image()  # make sure the saver has its image ready
     env = dict(os.environ,
-        XSECURELOCK_SAVER=os.path.join(os.path.dirname(ME), "saver_irix"),
+        XSECURELOCK_SAVER=os.path.join(os.path.dirname(ME), "saver_octant"),
         XSECURELOCK_FONT="Nimbus Sans:style=Bold Italic:size=13",
         XSECURELOCK_AUTH_BACKGROUND_COLOR="#b4c0c8",
         XSECURELOCK_AUTH_FOREGROUND_COLOR="#000000",

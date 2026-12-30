@@ -1,5 +1,5 @@
 #!/bin/sh
-# xsecurelock saver module: paint the Indigo Magic gradient into the lock
+# xsecurelock saver module: paint the Octant gradient into the lock
 # window. xsecurelock sends SIGTERM on unlock; feh exits on it.
 img=$(python3 -I "$(dirname "$0")/netctl.py" lock-image) || exit 1
 exec feh --window-id "$XSCREENSAVER_WINDOW" --fullscreen --zoom fill \

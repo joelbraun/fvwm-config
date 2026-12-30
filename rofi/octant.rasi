@@ -1,4 +1,4 @@
-/* IRIX / Indigo Magic look for rofi, matching ~/.fvwm/config menus */
+/* Octant Desktop look for rofi, matching ~/.fvwm/config menus */
 * {
     font:             "Nimbus Sans Bold Italic 11";
     bg:               #b4c0c8;

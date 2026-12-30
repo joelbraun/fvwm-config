@@ -13,7 +13,7 @@ def check():
     commands = ("river cow cowbuttons cowpager cowident grim wl-copy setpriv moocow wlr-randr wayland-info "
                 "swayidle swaylock wezterm rofi pactl brightnessctl bluetoothctl nmcli pavucontrol")
     missing = [c for c in commands.split() if not shutil.which(c)]
-    if not shutil.which("slurp") and not os.access(Path.home() / ".local/libexec/indigo-cow/slurp", os.X_OK):
+    if not shutil.which("slurp") and not os.access(Path.home() / ".local/libexec/octant/slurp", os.X_OK):
         missing.append("slurp")
     if missing:
         raise SystemExit("Missing " + ", ".join(missing))
@@ -31,10 +31,10 @@ def check():
 
 
 def place(dest, system, remove):
-    state = dest.with_name("." + dest.name + ".indigo-backup")
+    state = dest.with_name("." + dest.name + ".octant-backup")
     previous = state / "previous"
     marker = state / "installed"
-    source = (HERE / "indigo-cow.desktop").read_bytes() if system else os.fsencode(HERE / "session")
+    source = (HERE / "octant.desktop").read_bytes() if system else os.fsencode(HERE / "session")
     exists = os.path.lexists(dest)
     if state.exists():
         if state.is_symlink() or not marker.is_file():
@@ -107,7 +107,7 @@ if __name__ == "__main__":
     if not args.login and args.action != "remove":
         check()
     if args.action != "check":
-        dest = (Path("/usr/share/wayland-sessions/indigo-cow.desktop") if args.login else
-                Path.home() / ".local/bin/indigo-session")
+        dest = (Path("/usr/share/wayland-sessions/octant.desktop") if args.login else
+                Path.home() / ".local/bin/octant-session")
         place(dest, args.login, args.action == "remove")
         print(args.action, dest)

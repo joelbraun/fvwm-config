@@ -26,7 +26,7 @@ class Desktop(unittest.TestCase):
     def test_gdm_wayland_entry(self):
         from gi.repository import GLib
         desktop = GLib.KeyFile.new()
-        desktop.load_from_file(str(start.ROOT / "indigo-cow.desktop"), 0)
+        desktop.load_from_file(str(start.ROOT / "octant.desktop"), 0)
         command = desktop.get_string("Desktop Entry", "Exec")
         # Fedora GDM 51.2 wraps Exec in double quotes, then the worker
         # and gdm-wayland-session each parse a command line.
@@ -34,7 +34,7 @@ class Desktop(unittest.TestCase):
         worker = GLib.shell_parse_argv(program)[1]
         self.assertEqual(len(worker[2:]), 1, worker)
         with tempfile.TemporaryDirectory(prefix="login test ") as home:
-            launcher = Path(home, ".local/bin/indigo-session")
+            launcher = Path(home, ".local/bin/octant-session")
             launcher.parent.mkdir(parents=True)
             launcher.write_text("#!/bin/sh\necho launched\n")
             launcher.chmod(0o755)
@@ -45,10 +45,10 @@ class Desktop(unittest.TestCase):
 
     def test_login_upgrade(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp, "indigo-cow.desktop")
+            path = Path(tmp, "octant.desktop")
             path.write_text("original")
             place(path, True, False)
-            state = path.with_name("." + path.name + ".indigo-backup")
+            state = path.with_name("." + path.name + ".octant-backup")
             for file in (path, state / "installed"):
                 file.write_text("old managed entry")
             place(path, True, False)
@@ -66,9 +66,9 @@ class Desktop(unittest.TestCase):
             self.assertTrue(start.use_large_profile())
             start.modules(Path(tmp))
             self.assertIn("200 height 224", Path(tmp, "dock").read_text())
-            self.assertIn("cell 150 38", Path(tmp, "toolchest").read_text())
+            self.assertIn("cell 150 38", Path(tmp, "tools").read_text())
             self.assertIn("Italic 14", Path(tmp, "launcher.rasi").read_text())
-            os.environ["INDIGO_SCALE"] = "1.25"
+            os.environ["OCTANT_SCALE"] = "1.25"
             self.assertFalse(start.use_large_profile())
 
     def test_delayed_panel(self):
@@ -94,7 +94,7 @@ class Desktop(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     place(path, system, True)
                 self.assertEqual(path.read_text(), "edited")
-                self.assertEqual((path.parent / ".dest.indigo-backup/previous").read_text(), "original")
+                self.assertEqual((path.parent / ".dest.octant-backup/previous").read_text(), "original")
 
     def test_shared_values(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(net, "POWER_SUPPLY", tmp):
@@ -115,7 +115,7 @@ class Desktop(unittest.TestCase):
             self.assertEqual(net.terse(r'wlan:demo\:guest'), ["wlan", "demo:guest"])
 
     def test_indicators(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, INDIGO_RUN=tmp), \
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, OCTANT_RUN=tmp), \
                 patch.object(net, "run") as run, patch.object(net, "vol") as vol, \
                 patch.object(net, "bright") as bright, patch.object(net, "brightness", return_value=31), \
                 patch.object(net, "volume", side_effect=[(70,False),(70,True),(70,False),None]):
@@ -123,7 +123,7 @@ class Desktop(unittest.TestCase):
                 status.media("vol", action)
                 vol.assert_called_with(action, None)
                 args = run.call_args.args
-                self.assertEqual(args[:-1], ("moocow","notify","-c","-n","IndigoMedia","-t","1400"))
+                self.assertEqual(args[:-1], ("moocow","notify","-c","-n","OctantMedia","-t","1400"))
                 self.assertTrue(args[-1].startswith(heading + "   70%"))
                 self.assertEqual(args[-1].count("■"), 14)
             status.media("vol", "down")
@@ -183,7 +183,7 @@ class Desktop(unittest.TestCase):
 
     def test_suspend_gate(self):
         with patch.object(status, "TEST", False), patch.object(status.socket, "socket") as sock, \
-                patch.object(net, "run", return_value=(0,"","")) as run, patch.dict(os.environ, INDIGO_RUN="/test"):
+                patch.object(net, "run", return_value=(0,"","")) as run, patch.dict(os.environ, OCTANT_RUN="/test"):
             client = sock.return_value.__enter__.return_value
             client.recv.return_value = b""
             self.assertFalse(status.lock(True))
@@ -338,8 +338,8 @@ print(seen)
             run = Path(tmp, "run")
             run.mkdir()
             wallpaper.folder().mkdir(parents=True)
-            (run / "indigo.png").write_bytes(b"gradient")
-            (run / "cow.conf").write_text("background colour 0\nbackground image indigo.png\n")
+            (run / "octant.png").write_bytes(b"gradient")
+            (run / "cow.conf").write_text("background colour 0\nbackground image octant.png\n")
             def size(path):
                 return subprocess.check_output(["magick", "identify", "-format", "%wx%h", path], text=True)
             for name, source, expected in [("tile.png", "511x511", "511x511"),
@@ -404,6 +404,21 @@ class Messages(unittest.TestCase):
             self.assertFalse(image(**bad), bad)
 
 
+class About(unittest.TestCase):
+    def test_details_are_readable(self):
+        import about
+        self.assertEqual(about.graphics('00:02.0 "VGA compatible controller" "Intel Corporation" "Core Ultra 200V Series Processors '
+                                        'Arc Graphics 130V/140V GPU" -r04 "HP" "Device"'), "Intel Arc Graphics 130V/140V GPU")
+        self.assertEqual(about.graphics('01:00.0 "VGA compatible controller" "NVIDIA Corporation" "AD107 [GeForce RTX 4060]"'),
+                         "NVIDIA GeForce RTX 4060")
+        self.assertEqual([about.duration(n) for n in (30, 60, 7260, 90000)],
+                         ["Less than a minute", "1 minute", "2 hours, 1 minute", "1 day, 1 hour"])
+        mode = dict(current=True, width=1920, height=1200, refresh=60.003)
+        self.assertEqual(about.displays([dict(name="eDP-1", enabled=True, scale=1.25, modes=[mode]),
+                                         dict(name="DP-1", enabled=False, scale=1, modes=[])]),
+                         "eDP-1  1920 × 1200, 60 Hz at 125%")
+
+
 class Tray(unittest.TestCase):
     def test_row_text(self):
         row = lambda name, attention=False: dict(name=name, attention=attention)
@@ -465,7 +480,7 @@ class Theme(unittest.TestCase):
                 with patch.object(start.theme, "saved", return_value=name):
                     start.modules(Path(tmp))
                 self.assertEqual(Path(tmp, "theme").read_text(), name)
-                for file in ("dock", "toolchest", "launcher.rasi", "pager", "gtklock.css"):
+                for file in ("dock", "tools", "launcher.rasi", "pager", "gtklock.css"):
                     self.assertEqual("d2aaa0" in Path(tmp, file).read_text() or "b4c0c8" in Path(tmp, file).read_text()
                                      or "a8b4bd" in Path(tmp, file).read_text(), name == "light", file)
 
@@ -478,7 +493,7 @@ class Power(unittest.TestCase):
             saver.check(dict(pct=pct, ac=ac, status="Charging" if ac else "Discharging"))
         for pct in (50, 20, 19):
             check(pct)
-        call.assert_called_once_with("HoldProfile", "(sss)", ("power-saver", "Battery low", "indigo"))
+        call.assert_called_once_with("HoldProfile", "(sss)", ("power-saver", "Battery low", "octant"))
         check(19, True)
         check(19, True)
         self.assertEqual(call.call_count, 2)
@@ -486,7 +501,7 @@ class Power(unittest.TestCase):
 
     def test_unplugged_while_idle(self):
         out = dict(ac=False, status="Discharging")
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, INDIGO_RUN=tmp):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, OCTANT_RUN=tmp):
             self.assertFalse(status.unplugged_idle(out))
             Path(tmp, "idle").touch()
             self.assertFalse(status.unplugged_idle(dict(ac=True, status="Charging")))
@@ -521,23 +536,23 @@ class Idle(unittest.TestCase):
             root = Path(tmp)
             (root / "bin").mkdir()
             log = root / "log"
-            for name in ("indigo", "wlopm"):
+            for name in ("octant", "wlopm"):
                 tool = root / "bin" / name
-                tool.write_text(f'#!/bin/sh\necho {name} "$@" >> "{log}"\n[ {name} != indigo ] || exit ${{LOCK_FAILS:-0}}\n')
+                tool.write_text(f'#!/bin/sh\necho {name} "$@" >> "{log}"\n[ {name} != octant ] || exit ${{LOCK_FAILS:-0}}\n')
                 tool.chmod(0o755)
             supply = root / "supply/AC"
             supply.mkdir(parents=True)
             (supply / "type").write_text("Mains\n")
-            env = dict(os.environ, PATH=f"{root / 'bin'}:{os.environ['PATH']}", INDIGO_RUN=tmp,
-                       INDIGO_SUPPLY=str(root / "supply"))
+            env = dict(os.environ, PATH=f"{root / 'bin'}:{os.environ['PATH']}", OCTANT_RUN=tmp,
+                       OCTANT_SUPPLY=str(root / "supply"))
             def run(online, **more):
                 log.write_text("")
                 (supply / "online").write_text(online)
-                subprocess.run([start.ROOT / "bin/indigo", "screen-off", "battery"], env=env | more)
+                subprocess.run([start.ROOT / "bin/octant", "screen-off", "battery"], env=env | more)
                 return log.read_text().splitlines()
             self.assertEqual(run("1"), [])
-            self.assertEqual(run("0"), ["indigo lock", "wlopm --off *"])
-            self.assertEqual(run("0", LOCK_FAILS="1"), ["indigo lock"])
+            self.assertEqual(run("0"), ["octant lock", "wlopm --off *"])
+            self.assertEqual(run("0", LOCK_FAILS="1"), ["octant lock"])
 
 
 class Dictation(unittest.TestCase):

@@ -1,10 +1,10 @@
 #!/bin/sh
 # Local, identifier-free terminal content for visual checks.
 set -eu
-cd "$INDIGO/.."
+cd "$OCTANT/.."
 printf '\033]2;%s\007' "$1"
 case "$1" in
-    winterm)
+    terminal)
         printf '%% uname -sm\n'
         uname -sm
         printf '\n%% ls cow\n'
@@ -19,5 +19,7 @@ case "$1" in
         printf '\n%% ps -C river,cow,cowbuttons,cowpager,wezterm-gui -o comm,stat,rss\n'
         ps -C river,cow,cowbuttons,cowpager,wezterm-gui -o comm,stat,rss ;;
 esac
+sleep .5
+printf '\033]2;%s\007' "$1"   # again, in case the window was not ready the first time
 export PS1='% '
 exec bash --norc

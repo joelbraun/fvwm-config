@@ -71,7 +71,7 @@ def run():
     top = int((device / "max_brightness").read_text())
     bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
     loop = GLib.MainLoop()
-    directory = Path(os.environ["INDIGO_RUN"])
+    directory = Path(os.environ["OCTANT_RUN"])
     state = {"lux": None, "timer": 0, "ramp": 0, "held": None}
 
     def read():
@@ -100,7 +100,7 @@ def run():
             loop.quit()
             return False
         if state["lux"] is None or (directory / "dimmed").exists():
-            return False   # "indigo active" signals us after undoing the idle dim
+            return False   # "octant active" signals us after undoing the idle dim
         goal = follower.decide(state["lux"])
         if goal is not None:
             state["ramp"] = GLib.timeout_add(25, step, goal)
@@ -159,8 +159,8 @@ if __name__ == "__main__":
         save(action == "on", None)
         print("Automatic brightness", action)
     elif action == "run":
-        guard = open(Path(os.environ["INDIGO_RUN"]) / "autobright.lock", "w")
+        guard = open(Path(os.environ["OCTANT_RUN"]) / "autobright.lock", "w")
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run()
     else:
-        sys.exit("usage: indigo auto-brightness [on|off]")
+        sys.exit("usage: octant auto-brightness [on|off]")

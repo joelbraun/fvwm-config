@@ -6,9 +6,7 @@ River 0.5.1 +xwayland and CoW 0.4 connected successfully. River advertised river
 
 ## Visual evidence
 
-[Reference](../docs/screenshot.png) · [1024×768 at 100%](evidence/nested-1024x768-1.png) · [1920×1080 at 100%](evidence/nested-1920x1080-1.png) · [125%](evidence/nested-1920x1080-1.25.png) · [150%](evidence/nested-1920x1080-1.5.png) · [enlarged 100% workaround](evidence/nested-1920x1080-1-large.png)
-
-Unresized 125% crops show [title, bevels and terminal](evidence/frame.png), [Toolchest and menu](evidence/menu.png), [icon](evidence/icon.png), [status and pager](evidence/dock.png), [window operations](evidence/window-menu.png) and [XWayland xterm](evidence/xterm.png). These captures are nested. The T490 subsequently reached the physical Indigo login. Compare actual eDP-1 crops at [125% output](evidence/physical-toolchest-125.png) and [100% output with enlarged artwork and text](evidence/physical-toolchest-sharp.png). The respective physical Toolchest sizes are 160×225 and 158×226 pixels. The second avoids compositor resampling. The user reported unacceptable blur at 125%. Full physical acceptance across profiles remains open.
+The full-size captures from this test were removed when the desktop was renamed. Unresized 125% crops still show [title, bevels and terminal](evidence/frame.png) and an [icon](evidence/icon.png). For the current look see the [main README](../README.md). The respective physical Tools panel sizes are 160×225 and 158×226 pixels. The second avoids compositor resampling. The user reported unacceptable blur at 125%. Full physical acceptance across profiles remains open.
 
 The nested compositor used hardware GLES on Mesa iris. [Protocol and process evidence](evidence/session.log) shows viewporter, fractional scale and session lock. The CoW 0.4 source creates logical-size shared-memory buffers for decorations and uses viewport source/destination rectangles for tiles. There is no fractional-scale binding in CoW, cowbuttons or cowpager. Text, button images, icon edges and grid lines show resampling at 125%. WezTerm's client trace showed a transition to integer buffer scale 2. Xterm's small bitmap glyphs show visibly coarser resampling. The native GTK3 panel uses toolkit scaling. Exact buffer ratios for GTK and rofi were not traced individually.
 
@@ -23,8 +21,8 @@ Passed denotes the indicated test only. Physical acceptance remains open.
 | Rendering and output changes | Passed | WL-1 reported 1536×864 at 1.25. Changing to 1 and back regenerated background and restored dock origin 1370,628. |
 | Frame, three buttons, left menu and double-click | Passed | Virtual pointer opened operations, two quick presses closed the test terminal. Reference vectors, 6-unit borders, Nimbus Sans and raised rose/slate frames. |
 | Exact pressed and maximized vector states | Untested | Uses built-in pressed relief. No custom reversed maximize glyph. |
-| Dialog and client-decorated parity | Failed | [GTK test](evidence/dialog.png) showed a separate transient and a double header. CoW requests SSD even for CSD-only clients. Prefer apps supporting server decoration or add an app-specific no-title style. |
-| Toolchest, desktop clicks, pager and page navigation | Passed | Three root buttons, Toolchest Desktop, Ctrl+Alt page keys and pager clicks verified. Pager columns changed 0→1→0. Full cascade coverage and cowident targeting pending. |
+| Dialog and client-decorated parity | Failed | GTK test showed a separate transient and a double header. CoW requests SSD even for CSD-only clients. Prefer apps supporting server decoration or add an app-specific no-title style. |
+| Tools, desktop clicks, pager and page navigation | Passed | Three root buttons, Tools Desktop, Ctrl+Alt page keys and pager clicks verified. Pager columns changed 0→1→0. Full cascade coverage and cowident targeting pending. |
 | Region screenshots | Passed | Super+Shift+4 and Ctrl+Super+Shift+4 each captured a 421×261 selection in isolated River. Escape cancelled without saving. Both bindings loaded in the physical session. |
 | Print Screen | Passed | In isolated River, Print copied a 421×261 selection and Ctrl+Print saved one. Adding Shift copied or saved the full 1280×720 output. Verified all four bindings in the physical session. |
 | Launcher and finder | Passed | Super+Space filtered Calculator, Escape dismissed and returned focus. Super+Tab listed clients without shell helpers. |
@@ -35,9 +33,9 @@ Passed denotes the indicated test only. Physical acceptance remains open.
 | Live device changes and password prompts | Untested | NetworkManager and BlueZ readable. No real joins, secrets, pairing, audio or brightness changes. Credentials tested with a private fixture file. |
 | Manual and accelerated idle lock | Passed | Super+L and separate 3-second swayidle test each logged session locked. No real suspend. |
 | Battery logic and suspend gate | Passed | Unequal packs, peripheral exclusion, alerts, repeated critical discharge, charge suppression, rejected readiness and mocked suspend tested. |
-| Original Indigo GDM launch | Failed | GDM 51.2 rejected three arguments after authentication. The packaged cow session separately reached eDP-1. |
-| Updated Indigo entry | Passed | Installed copy validated, both GLib parsing stages reproduced, login command exercised on a nested backend. |
-| Physical Indigo login, native mode and live profile change | Passed | eDP-1 at 1920×1080 60.01 Hz, River, CoW, WezTerm, two hosts, one panel, one pager, one idle manager. |
+| Original GDM launch | Failed | GDM 51.2 rejected three arguments after authentication. The packaged cow session separately reached eDP-1. |
+| Updated entry | Passed | Installed copy validated, both GLib parsing stages reproduced, login command exercised on a nested backend. |
+| Physical login, native mode and live profile change | Passed | eDP-1 at 1920×1080 60.01 Hz, River, CoW, WezTerm, two hosts, one panel, one pager, one idle manager. |
 | Physical 125% sharpness | Failed | Use the sharp profile for native pixels. |
 | 600s idle, lid, unlock, resume and mixed DPI | Untested | No claim of safe resume. No second display. |
 | Power comparison, stalls under load and Meteor Lake | Untested | AC online. [Rejected preflight](evidence/preflight.json). No eligible runs. |
@@ -54,4 +52,4 @@ The 35-second post-change exec trace showed only startup audio reads and the sub
 
 ## GDM login correction
 
-At 18:48:56 and 18:48:59 the journal recorded “gdm-wayland-session takes one argument (the session)” followed by “Session never registered”. GDM 51.2 wraps Exec in double quotes before parsing the worker invocation. The previous embedded shell quotation split the command before River ran. The replacement keeps the shell expression to a single word and relies on the launcher's default login mode. The installer upgrades its unchanged managed entry in place, preserving the original backup. The startup probe waits for the selected connector to report its current mode and requested scale. Use `journalctl -b -t gdm-wayland-session --no-pager` and check for the Indigo-generated cow.conf if diagnosing another greeter return.
+At 18:48:56 and 18:48:59 the journal recorded “gdm-wayland-session takes one argument (the session)” followed by “Session never registered”. GDM 51.2 wraps Exec in double quotes before parsing the worker invocation. The previous embedded shell quotation split the command before River ran. The replacement keeps the shell expression to a single word and relies on the launcher's default login mode. The installer upgrades its unchanged managed entry in place, preserving the original backup. The startup probe waits for the selected connector to report its current mode and requested scale. Use `journalctl -b -t gdm-wayland-session --no-pager` and check for the Octant-generated cow.conf if diagnosing another greeter return.

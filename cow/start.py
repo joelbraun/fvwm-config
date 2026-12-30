@@ -15,20 +15,20 @@ import sys
 import theme
 
 ROOT = Path(__file__).resolve().parent
-TEST = os.getenv("INDIGO_TEST")
-LARGE = os.getenv("INDIGO_LARGE") == "1"
+TEST = os.getenv("OCTANT_TEST")
+LARGE = os.getenv("OCTANT_LARGE") == "1"
 spawn = asyncio.create_subprocess_exec
 POLKIT_AGENT = "/usr/libexec/polkit-mate-authentication-agent-1"
 
 
 def preference():
-    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "indigo-cow/profile"
+    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "octant/profile"
 
 
 def use_large_profile():
     # An explicit comparison run always wins over a saved login preference.
-    if TEST or "INDIGO_SCALE" in os.environ or "INDIGO_LARGE" in os.environ:
-        return os.getenv("INDIGO_LARGE") == "1"
+    if TEST or "OCTANT_SCALE" in os.environ or "OCTANT_LARGE" in os.environ:
+        return os.getenv("OCTANT_LARGE") == "1"
     path = preference()
     return path.is_file() and path.read_text().strip() == "sharp"
 
@@ -50,12 +50,12 @@ def output(name=None, scale=None):
 
 
 def geometry():
-    scale = 1 if LARGE else float(os.getenv("INDIGO_SCALE", "1.25"))
+    scale = 1 if LARGE else float(os.getenv("OCTANT_SCALE", "1.25"))
     if scale not in (1, 1.25, 1.5):
-        raise ValueError("INDIGO_SCALE must be 1, 1.25 or 1.5")
+        raise ValueError("OCTANT_SCALE must be 1, 1.25 or 1.5")
     name = output()["name"]
-    if TEST and os.getenv("INDIGO_MODE"):
-        subprocess.run(["wlr-randr", "--output", name, "--custom-mode", os.environ["INDIGO_MODE"]], check=True)
+    if TEST and os.getenv("OCTANT_MODE"):
+        subprocess.run(["wlr-randr", "--output", name, "--custom-mode", os.environ["OCTANT_MODE"]], check=True)
     subprocess.run(["wlr-randr", "--output", name, "--scale", str(scale)], check=True)
     current = output(name, scale)
     mode = next(m for m in current["modes"] if m["current"])
@@ -71,7 +71,7 @@ def render(directory, width, height):
     # CoW tiles at intrinsic size. Its SVG decoder flattens this gradient.
     from status import net
     look = theme.saved()
-    net.gradient_png(str(directory / "indigo.png"), width, height,
+    net.gradient_png(str(directory / "octant.png"), width, height,
                      theme.GRADIENT if look == "dark" else None)
     config = theme.tint((ROOT / "cow.conf").read_text(), look).replace("@ICONS@", str(ROOT.parent / "fvwm/icons"))
     config = config.replace("@BOX@", iconbox(width))
@@ -94,14 +94,14 @@ def render(directory, width, height):
 
 
 def modules(directory):
-    from chest import build
+    from tools import build
     look = theme.saved()
-    build(ROOT / "toolchest", directory, LARGE, look)
+    build(ROOT / "tools", directory, LARGE, look)
     dock = theme.tint((ROOT / "dock").read_text(), look)
     if LARGE:
         dock = dock.replace("160 height 176", "200 height 224").replace("160 height 120", "200 height 150")
     (directory / "dock").write_text(dock)
-    rasi = theme.tint((ROOT.parent / "rofi/irix.rasi").read_text(), look)
+    rasi = theme.tint((ROOT.parent / "rofi/octant.rasi").read_text(), look)
     if LARGE:
         import re
         rasi = rasi.replace("Bold Italic 11", "Bold Italic 14")
@@ -122,14 +122,14 @@ def lockers():
     if not shutil.which("gtklock"):
         return [swaylock]
     who = f"{os.getenv('USER', '')}@{socket.gethostname().split('.')[0]} -".replace("%", "%%")
-    style = Path(os.getenv("INDIGO_RUN", "")) / "gtklock.css"
+    style = Path(os.getenv("OCTANT_RUN", "")) / "gtklock.css"
     command = ["gtklock", "--config", "/dev/null", "--style", str(style if style.is_file() else ROOT / "gtklock.css"),
                "--layout", str(ROOT / "gtklock.ui"),
                # The layout shows the time format first, then this name before "Password:".
                "--time-format", "%a %b %e  %l:%M %p", "--date-format", who,
                # gtklock runs this only after the compositor confirms the lock.
                "--lock-command", "echo"]
-    background = Path(os.getenv("INDIGO_RUN", "")) / "indigo.png"
+    background = Path(os.getenv("OCTANT_RUN", "")) / "octant.png"
     if background.is_file():
         command += ["--background", str(background)]
     return [tuple(command), swaylock]
@@ -137,16 +137,16 @@ def lockers():
 
 async def desktop_services():
     """Start what GNOME's own session targets would. Failures must not stop the login."""
-    portals = preference().parents[1] / "xdg-desktop-portal/indigo-portals.conf"
+    portals = preference().parents[1] / "xdg-desktop-portal/octant-portals.conf"
     try:
         portals.parent.mkdir(parents=True, exist_ok=True)
-        portals.write_text((ROOT / "indigo-portals.conf").read_text())
+        portals.write_text((ROOT / "octant-portals.conf").read_text())
         # Keyring prompts and portals need to know the display and desktop.
         await (await spawn("dbus-update-activation-environment", "--systemd", "WAYLAND_DISPLAY",
                            "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE")).wait()
         # Portals only run while graphical-session.target is active, and it cannot be
         # started directly. This unit holds it and ends when this process does.
-        await (await spawn("systemd-run", "--user", "--quiet", "--collect", "--unit=indigo-session",
+        await (await spawn("systemd-run", "--user", "--quiet", "--collect", "--unit=octant-session",
                            "--property=BindsTo=graphical-session.target",
                            "--property=Before=graphical-session.target",
                            "waitpid", str(os.getpid()))).wait()
@@ -224,17 +224,17 @@ async def announcer():
 
 
 def idle_command():
-    return ("swayidle", "-w", "timeout", "600", "indigo idle", "resume", "indigo active",
-            "timeout", "570", "indigo dim", "resume", "indigo active",
+    return ("swayidle", "-w", "timeout", "600", "octant idle", "resume", "octant active",
+            "timeout", "570", "octant dim", "resume", "octant active",
             # On battery, dim, then lock and power the panel off, after 5 minutes.
-            "timeout", "270", "indigo dim battery", "resume", "indigo active",
-            "timeout", "300", "indigo screen-off battery", "resume", "indigo screen-on",
+            "timeout", "270", "octant dim battery", "resume", "octant active",
+            "timeout", "300", "octant screen-off battery", "resume", "octant screen-on",
             # Power the panel off after 3 idle minutes if locked by hand,
             # or just after the idle lock, and back on with input.
-            "timeout", "180", "indigo screen-off locked", "resume", "indigo screen-on",
-            "timeout", "610", "indigo screen-off", "resume", "indigo screen-on",
-            "lock", "indigo lock", "before-sleep", "indigo lock",
-            "after-resume", f"indigo screen-on; kill -USR2 {os.getpid()}")
+            "timeout", "180", "octant screen-off locked", "resume", "octant screen-on",
+            "timeout", "610", "octant screen-off", "resume", "octant screen-on",
+            "lock", "octant lock", "before-sleep", "octant lock",
+            "after-resume", f"octant screen-on; kill -USR2 {os.getpid()}")
 
 
 async def watch_idle():
@@ -267,11 +267,11 @@ async def buttons(config):
 
 async def start(directory):
     global LARGE
-    os.environ["INDIGO_RUN"] = str(directory)
+    os.environ["OCTANT_RUN"] = str(directory)
     LARGE = use_large_profile()
     if not TEST:
-        # Apps keep their GNOME behavior, while portals pick indigo-portals.conf.
-        os.environ["XDG_CURRENT_DESKTOP"] = "Indigo:GNOME"
+        # Apps keep their GNOME behavior, while portals pick octant-portals.conf.
+        os.environ["XDG_CURRENT_DESKTOP"] = "Octant:GNOME"
     if TEST == "smoke":
         return await (await spawn("cow", "-n", "-c", ROOT / "smoke.conf")).wait()
     protocols = subprocess.check_output(["wayland-info"], text=True)
@@ -292,7 +292,7 @@ async def start(directory):
             await desktop_services()
             tasks.append(asyncio.create_task(watch_idle()))
             # Optional, so it is not in tasks: losing it must not end the session.
-            await spawn("setpriv", "--pdeathsig", "TERM", "indigo", "auto-brightness")
+            await spawn("setpriv", "--pdeathsig", "TERM", "octant", "auto-brightness")
             await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / "touchpad.py")
             for helper in ("tray.py", "messages.py"):
                 await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / helper)
@@ -308,11 +308,11 @@ async def start(directory):
             await asyncio.sleep(.05)
         else:
             raise RuntimeError("CoW IPC not ready")
-        for file in ("toolchest", "dock"):
+        for file in ("tools", "dock"):
             tasks.append(asyncio.create_task(buttons(directory / file)))
-        if TEST == "nested" and os.getenv("INDIGO_CAPTURE"):
+        if TEST == "nested" and os.getenv("OCTANT_CAPTURE"):
             await asyncio.sleep(1.2)
-            capture = await spawn(ROOT / "capture", os.environ["INDIGO_CAPTURE"])
+            capture = await spawn(ROOT / "capture", os.environ["OCTANT_CAPTURE"])
             if await capture.wait():
                 raise RuntimeError("nested capture failed")
             await (await spawn("moocow", "quit")).wait()
@@ -325,13 +325,13 @@ async def start(directory):
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
-        with tempfile.TemporaryDirectory(prefix="indigo-", dir=os.environ["XDG_RUNTIME_DIR"]) as folder:
+        with tempfile.TemporaryDirectory(prefix="octant-", dir=os.environ["XDG_RUNTIME_DIR"]) as folder:
             raise SystemExit(asyncio.run(start(Path(folder))))
     except Exception:
         traceback.print_exc()
         raise
     finally:
         # End only the River that started us, including on init errors.
-        parent = int(os.environ["INDIGO_RIVER"])
+        parent = int(os.environ["OCTANT_RIVER"])
         if parent > 1 and os.getppid() == parent:
             os.kill(parent, signal.SIGTERM)

@@ -16,13 +16,13 @@ from concurrent.futures import ThreadPoolExecutor
 spec = importlib.util.spec_from_file_location("net", Path(__file__).resolve().parents[1] / "fvwm/scripts/netctl.py")
 net = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(net)
-TEST = bool(os.getenv("INDIGO_TEST"))
+TEST = bool(os.getenv("OCTANT_TEST"))
 net.refresh = lambda: None  # panel observes service events independently
 
 def spawn(*cmd, start=net.spawn):
     if cmd[0] == "rofi":   # the calendar otherwise uses rofi's own default look
         look = themes.current()
-        cmd = ("rofi", "-no-config", "-theme", str(Path(os.environ["INDIGO_RUN"]) / "launcher.rasi"),
+        cmd = ("rofi", "-no-config", "-theme", str(Path(os.environ["OCTANT_RUN"]) / "launcher.rasi"),
                *(themes.tint(arg, look) for arg in cmd[1:]))
     start(*cmd)
 
@@ -36,7 +36,7 @@ def lock(suspend=False):
         return False
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(5)
-        client.connect(str(Path(os.environ["INDIGO_RUN"]) / "lock"))
+        client.connect(str(Path(os.environ["OCTANT_RUN"]) / "lock"))
         if client.recv(32) != b"locked\n":
             return False
     return not suspend or net.run("systemctl", "suspend", timeout=30)[0] == 0
@@ -90,7 +90,7 @@ class Saver:
         try:
             if self.cookie is None:
                 if b and not b["ac"] and b["status"] == "Discharging" and b["pct"] <= BAT_SAVER:
-                    self.cookie = self.call("HoldProfile", "(sss)", ("power-saver", "Battery low", "indigo"))
+                    self.cookie = self.call("HoldProfile", "(sss)", ("power-saver", "Battery low", "octant"))
             elif not b or b["ac"]:
                 cookie, self.cookie = self.cookie, None
                 self.call("ReleaseProfile", "(u)", (cookie,))
@@ -100,7 +100,7 @@ class Saver:
 
 def unplugged_idle(b):
     """True once if power was lost after the idle lock, which only suspends on battery."""
-    marker = Path(os.environ["INDIGO_RUN"]) / "idle"
+    marker = Path(os.environ["OCTANT_RUN"]) / "idle"
     if b and not b["ac"] and b["status"] == "Discharging" and marker.exists():
         marker.unlink(missing_ok=True)
         return True
@@ -139,7 +139,7 @@ def indicator(title, percent):
 def media(kind, action, value=None):
     # Serialize repeated keys with panel clicks. Read back the actual device
     # level so rounding, clipping and mute state match what the user hears.
-    with open(Path(os.environ["INDIGO_RUN"]) / "media.lock", "a") as guard:
+    with open(Path(os.environ["OCTANT_RUN"]) / "media.lock", "a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
         if kind == "bright":
             net.bright(action, value)
@@ -153,12 +153,12 @@ def media(kind, action, value=None):
                 pct, muted = level
                 title = "Muted" if muted else "Unmuted" if action == "mute" else "Volume"
                 text = indicator(title, pct)
-        net.run("moocow", "notify", "-c", "-n", "IndigoMedia", "-t", "1400", text)
+        net.run("moocow", "notify", "-c", "-n", "OctantMedia", "-t", "1400", text)
 
 
 def choice(title, entries):
     labels = [" ".join(label.splitlines()) for label, _ in entries]
-    rc, index, _ = net.run("rofi", "-no-config", "-theme", str(Path(os.environ["INDIGO_RUN"]) / "launcher.rasi"),
+    rc, index, _ = net.run("rofi", "-no-config", "-theme", str(Path(os.environ["OCTANT_RUN"]) / "launcher.rasi"),
                            "-dmenu", "-no-custom", "-format", "i", "-p", title,
                            input="\n".join(labels), timeout=180)
     if not rc and index.isdigit() and int(index) < len(entries):
@@ -168,7 +168,7 @@ def choice(title, entries):
 def menu(row):
     if row == "theme":
         # Detached, because redrawing restarts this panel.
-        return net.spawn("indigo", "theme", "toggle")
+        return net.spawn("octant", "theme", "toggle")
     if row == "msgs":
         return messages.menu(choice)
     if row == "apps":
@@ -202,7 +202,7 @@ def menu(row):
         on = net.bt_powered()
         return choice("Bluetooth", [("Turn off" if on else "Turn on", lambda: net.bt_power("off" if on else "on"))] +
                       [(name, lambda addr=addr: net.bt_toggle(addr)) for addr, name in net.bt_devices("Paired")] +
-                      [("Pair...", lambda: net.spawn("indigo", "term", "--", "bluetoothctl"))])
+                      [("Pair...", lambda: net.spawn("octant", "term", "--", "bluetoothctl"))])
     net.spawn("nmcli", "dev", "wifi", "rescan")
     choice("Wi-Fi", [("Toggle radio", net.wifi_toggle), ("Disconnect", net.wifi_disconnect)] +
            [(f"{n['ssid']}  {n['sig']}%  {n['sec']}", lambda n=n: net.wifi_connect(n["ssid"].encode().hex()))
@@ -287,15 +287,15 @@ def panel():
     import gi
     gi.require_version("Gtk", "3.0")
     from gi.repository import GLib, Gio, Gtk, Gdk, Pango
-    GLib.set_prgname("indigo-status")
+    GLib.set_prgname("octant-status")
     Gtk.init([])
-    win = Gtk.Window(title="Indigo status")
+    win = Gtk.Window(title="Octant status")
     win.set_decorated(False)
     win.connect("destroy", Gtk.main_quit)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, homogeneous=True)
     win.add(box)
     css = Gtk.CssProvider()
-    large = os.getenv("INDIGO_LARGE") == "1"
+    large = os.getenv("OCTANT_LARGE") == "1"
     theme = b"""
     button {background: #a8b4bd; color: #000000; border-radius: 0; min-height: 0;
       padding: 0 6px; margin: 0; font: italic bold 12px "Nimbus Sans";
@@ -358,7 +358,7 @@ def panel():
                         saver.check(b)
                         if unplugged_idle(b):
                             lock(True)
-                elif key in ("wifi", "bt") and os.getenv("INDIGO_REDACT"):
+                elif key in ("wifi", "bt") and os.getenv("OCTANT_REDACT"):
                     values[key] = "Wi-Fi  [hidden]" if key == "wifi" else "Bluetooth  [hidden]"
                 elif key in ("wifi", "bt"):
                     values[key] = service_text(bus, key)
@@ -458,7 +458,7 @@ def panel():
 
     def reconfigure(width, height):
         from start import render, iconbox
-        directory = Path(os.environ["INDIGO_RUN"])
+        directory = Path(os.environ["OCTANT_RUN"])
         config = render(directory, width, height)
         image = next(line for line in config.read_text().splitlines() if line.startswith("background image "))
         net.run("moocow", *image.split(" ", 2))
@@ -488,7 +488,7 @@ if __name__ == "__main__":
     os.environ.update(LC_ALL="C.UTF-8", GDK_BACKEND="wayland")
     cmd = sys.argv[1]
     if cmd == "panel":
-        guard = open(Path(os.environ["INDIGO_RUN"]) / "panel.lock", "w")
+        guard = open(Path(os.environ["OCTANT_RUN"]) / "panel.lock", "w")
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         panel()
     elif cmd in ("vol", "bright"):

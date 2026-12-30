@@ -29,7 +29,7 @@ def save(png):
 def capture(mode):
     command = ["grim"]
     if mode in ("region", "region-copy"):
-        slurp = shutil.which("slurp") or Path.home() / ".local/libexec/indigo-cow/slurp"
+        slurp = shutil.which("slurp") or Path.home() / ".local/libexec/octant/slurp"
         result = subprocess.run(
             [slurp, "-d", "-b", "#232c5566", "-c", "#f1d6ce", "-w", "2",
              "-F", "Nimbus Sans"],
@@ -61,4 +61,4 @@ if __name__ == "__main__":
         message = "Could not capture screenshot"
     if message is None:
         sys.exit(0)
-    subprocess.run(["moocow", "notify", "-c", "-n", "IndigoCapture", "-t", "1600", message])
+    subprocess.run(["moocow", "notify", "-c", "-n", "OctantCapture", "-t", "1600", message])

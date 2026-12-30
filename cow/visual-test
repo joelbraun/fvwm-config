@@ -5,13 +5,13 @@ cd "$(dirname "$(realpath "$0")")"
 : "${WAYLAND_DISPLAY:?requires a Wayland login}"
 dest=$(realpath -m "${1:-./captures}")
 mkdir -p "$dest"
-export INDIGO_REDACT=1
+export OCTANT_REDACT=1
 for setting in 1024x768:1 1920x1080:1 1920x1080:1.25 1920x1080:1.5 1920x1080:large; do
-    export INDIGO_MODE=${setting%:*} INDIGO_SCALE=${setting#*:}
-    unset INDIGO_LARGE
-    if [ "$INDIGO_SCALE" = large ]; then export INDIGO_SCALE=1 INDIGO_LARGE=1; fi
-    export INDIGO_CAPTURE="$dest"
-    file="$dest/nested-$INDIGO_MODE-$INDIGO_SCALE${INDIGO_LARGE:+-large}.png"
+    export OCTANT_MODE=${setting%:*} OCTANT_SCALE=${setting#*:}
+    unset OCTANT_LARGE
+    if [ "$OCTANT_SCALE" = large ]; then export OCTANT_SCALE=1 OCTANT_LARGE=1; fi
+    export OCTANT_CAPTURE="$dest"
+    file="$dest/nested-$OCTANT_MODE-$OCTANT_SCALE${OCTANT_LARGE:+-large}.png"
     test ! -e "$file" || { echo "Use a fresh folder for $file"; exit 1; }
     timeout 30 ./session nested
     test -s "$file"

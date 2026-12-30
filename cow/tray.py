@@ -1,7 +1,7 @@
 """Background apps: receives tray icons (StatusNotifierItem) and lists them as text for the dock.
 
 The listener lives as long as the login, so redrawing the dock does not drop any app.
-It writes $INDIGO_RUN/tray.json, which the panel watches.
+It writes $OCTANT_RUN/tray.json, which the panel watches.
 """
 import json
 import os
@@ -26,7 +26,7 @@ XML = f"""<node><interface name="{WATCHER}">
 
 
 def state():
-    return Path(os.environ["INDIGO_RUN"]) / "tray.json"
+    return Path(os.environ["OCTANT_RUN"]) / "tray.json"
 
 
 def items():
@@ -95,7 +95,7 @@ def listen():
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
     loop = GLib.MainLoop()
     known, watches, shown = {}, {}, {"windows": windows()}
-    seen = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "indigo-cow/background-seen"
+    seen = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "octant/background-seen"
 
     def publish():
         rows = sorted(known.values(), key=lambda r: r["name"].lower())
@@ -189,13 +189,13 @@ def listen():
     def still_running(row):
         # Quitting also closes the window, so only speak up if it stayed.
         if any(r["pid"] == row["pid"] for r in known.values()):
-            subprocess.Popen(["moocow", "notify", "-n", "IndigoTray", "-t", "7000",
+            subprocess.Popen(["moocow", "notify", "-n", "OctantTray", "-t", "7000",
                               f"{row['name']} is still running. Click Background Items in the dock to open or quit it."],
                              stdout=subprocess.DEVNULL)
         return False
 
     publish()
-    Path(os.environ["INDIGO_RUN"], "tray.pid").write_text(f"{os.getpid()}\n")   # sh read needs the newline
+    Path(os.environ["OCTANT_RUN"], "tray.pid").write_text(f"{os.getpid()}\n")   # sh read needs the newline
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, focus)
     bus.register_object(WATCHER_PATH, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], call, get, None)
     bus.signal_subscribe(None, ITEM, None, None, None, 0, changed)

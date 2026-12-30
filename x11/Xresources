@@ -1,4 +1,4 @@
-! IRIX winterm look for xterm, matching wezterm/wezterm.lua.
+! Octant Desktop look for xterm, matching wezterm/wezterm.lua.
 ! Loaded by fvwm at startup (xrdb -merge), so it only affects new xterms.
 
 XTerm*termName:            xterm-256color
@@ -40,7 +40,7 @@ XTerm*color15:             #f0f3f5
 XTerm*colorBDMode:         false
 XTerm*boldColors:          false
 
-! Slim slate scrollbar on the right, like winterm
+! Slim slate scrollbar on the right
 XTerm*scrollBar:           true
 XTerm*rightScrollBar:      true
 XTerm*scrollbar.width:     12

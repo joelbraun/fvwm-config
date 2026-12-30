@@ -14,17 +14,18 @@ DARK = {
     "5c6873": "171b20", "6c7a84": "171b20",                       # bevel shadows
     "56677f": "242b36", "ffffff": "8a96a2", "4b5a8a": "1c2440",   # desktop, pager lines, lock
 }
+LIGHT_GRADIENT = [(0.0, (0x23, 0x2c, 0x55)), (0.45, (0x4b, 0x5a, 0x8a)), (1.0, (0x85, 0x90, 0xb4))]
 GRADIENT = [(0.0, (0x0e, 0x12, 0x24)), (0.45, (0x1e, 0x26, 0x42)),
             (0.8, (0x34, 0x3b, 0x58)), (1.0, (0x46, 0x4a, 0x62))]
 
 
 def preference():
-    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "indigo-cow/theme"
+    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "octant/theme"
 
 
 def saved():
-    if os.getenv("INDIGO_TEST"):   # nested tests ignore the login's choice
-        return "dark" if os.getenv("INDIGO_THEME") == "dark" else "light"
+    if os.getenv("OCTANT_TEST"):   # nested tests ignore the login's choice
+        return "dark" if os.getenv("OCTANT_THEME") == "dark" else "light"
     try:
         return "dark" if preference().read_text().strip() == "dark" else "light"
     except OSError:
@@ -34,7 +35,7 @@ def saved():
 def current():
     """The theme this session was last drawn with."""
     try:
-        return (Path(os.environ["INDIGO_RUN"]) / "theme").read_text().strip()
+        return (Path(os.environ["OCTANT_RUN"]) / "theme").read_text().strip()
     except (KeyError, OSError):
         return "light"
 
@@ -61,7 +62,7 @@ def main(name="toggle"):
     if name == "toggle":
         name = "light" if current() == "dark" else "dark"
     if name not in ("light", "dark"):
-        raise SystemExit("usage: indigo theme [light|dark|toggle]")
+        raise SystemExit("usage: octant theme [light|dark|toggle]")
     import display
     previous = saved()
     path = preference()

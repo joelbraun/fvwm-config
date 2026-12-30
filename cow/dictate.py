@@ -14,16 +14,16 @@ import sys
 import threading
 import time
 
-DATA = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "indigo-dictate"
-CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "indigo-dictate"
-MODEL = DATA / "models" / os.getenv("INDIGO_WHISPER", "whisper-large-v3-turbo-fp16-ov")
+DATA = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "octant-dictate"
+CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "octant-dictate"
+MODEL = DATA / "models" / os.getenv("OCTANT_WHISPER", "whisper-large-v3-turbo-fp16-ov")
 LIMIT = 300     # seconds
 TAIL = 0.3      # keep recording briefly so the last word is not cut off
 QUIET = 0.01    # peak level below which Whisper would only invent words
 
 
 def notify(text, milliseconds=0):
-    subprocess.run(["moocow", "notify", "-c", "-n", "IndigoDictate", "-t", str(milliseconds), text],
+    subprocess.run(["moocow", "notify", "-c", "-n", "OctantDictate", "-t", str(milliseconds), text],
                    stdout=subprocess.DEVNULL)
 
 
@@ -114,7 +114,7 @@ def start(run):
         notify(deliver(text), 1400)
     except Exception as error:
         print(f"Dictation failed: {error}", file=sys.stderr)
-        notify("Dictation failed\nRun indigo dictate check in a terminal", 5000)
+        notify("Dictation failed\nRun octant dictate check in a terminal", 5000)
     finally:
         path.unlink(missing_ok=True)
 
@@ -126,5 +126,5 @@ if __name__ == "__main__":
         load()
         print("Ready." if shutil.which("wtype") else "Ready. Install wtype to type text instead of copying it.")
     else:
-        run = Path(os.environ["INDIGO_RUN"])
+        run = Path(os.environ["OCTANT_RUN"])
         stop(run) if sys.argv[1:] == ["stop"] else start(run)

@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Retake the README's pictures: docs/screenshots [folder]
+
+Runs the desktop in a nested window, once per theme, with a throwaway home folder, a private
+message bus and sample content, so nothing personal is shown and the real session is not changed.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parent.parent
+BUS = """<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen>
+<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
+</busconfig>"""   # no service folders, so nothing is started that belongs to the real login
+SAMPLE = """
+import sys
+from gi.repository import Gio, GLib
+xml = '<node><interface name="org.kde.StatusNotifierItem">' + "".join(
+    f'<property name="{n}" type="s" access="read"/>' for n in ("Id", "Title", "Status", "Category", "IconName")) + "</interface></node>"
+values = dict(Id="sample", Title="Music Player", Status="Active", Category="ApplicationStatus", IconName="")
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+bus.register_object("/StatusNotifierItem", Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0], None,
+                    lambda *a: GLib.Variant("s", values[a[4]]), None)
+bus.call_sync("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher",
+              "RegisterStatusNotifierItem", GLib.Variant("(s)", (bus.get_unique_name(),)), None, 0, 3000)
+GLib.MainLoop().run()
+"""
+
+
+class Shots:
+    def __init__(self, look, dest):
+        self.look, self.dest, self.children = look, dest, []
+
+    def spawn(self, *command):
+        child = subprocess.Popen([str(c) for c in command], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.children.append(child)
+        return child
+
+    def moocow(self, *args):
+        return subprocess.run(["moocow", *map(str, args)], capture_output=True, text=True, check=True).stdout
+
+    def windows(self):
+        return json.loads(self.moocow("show", "-a", "window"))["data"]
+
+    def wait(self, app):
+        for _ in range(100):
+            found = [w for w in self.windows() if app in (w["app_id"] or "") or app == w["title"]]
+            if found:
+                time.sleep(1)
+                return next((w for w in self.windows() if w["id"] == found[-1]["id"]), found[-1])
+            time.sleep(.1)
+        self.grab("failed")
+        raise SystemExit(f"{app} did not open. Open: {[(w['app_id'], w['title']) for w in self.windows()]}")
+
+    def place(self, app, x, y, width=None, height=None):
+        target = self.wait(app)["id"]
+        if width:
+            self.moocow("window-resize", "-t", target, "-w", width, "-h", height)
+            time.sleep(1)   # the app answers with its new size, which would undo an earlier move
+        self.moocow("window-move", "-t", target, "-x", x, "-y", y)
+        time.sleep(.5)
+
+    def grab(self, name, *area):
+        path = self.dest / f"{name}-{self.look}.png"
+        subprocess.run(["grim", *area, path], check=True)
+        return path
+
+    def window(self, name, app):
+        w = self.wait(app)
+        self.grab(name, "-g", f"{w['frame_x']},{w['frame_y']} {w['frame_width']}x{w['frame_height']}")
+
+    def change(self, name, begin, delay=1.2, margin=24):
+        """Picture only the part of the screen that `begin` changes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            before = Path(tmp, "before.png")
+            subprocess.run(["grim", before], check=True)
+            child = begin()
+            time.sleep(delay)
+            path = self.grab(name)
+            box = subprocess.check_output(["magick", before, path, "-compose", "difference", "-composite", "-threshold", "2%",
+                                           # Leave out the dock, whose clock may tick meanwhile.
+                                           "-fill", "black", "-draw", "rectangle 1700,680 1920,1080", "-format", "%@ %w %h", "info:"], text=True).split()
+            size, x, y = box[0].split("+")
+            width, height = map(int, size.split("x"))
+            x, y = int(x), int(y)
+            left, top = max(0, x - margin), max(0, y - margin)
+            right, bottom = min(int(box[1]), x + width + margin), min(int(box[2]), y + height + margin)
+            subprocess.run(["magick", path, "-crop", f"{right - left}x{bottom - top}+{left}+{top}", "+repage", path], check=True)
+        subprocess.run(["wtype", "-k", "Escape"], check=True)   # in the nested session, whose display this uses
+        time.sleep(.6)
+        if child and child.poll() is None:
+            subprocess.run(["pkill", "-P", str(child.pid)])
+            child.terminate()
+            child.wait()
+        time.sleep(.4)
+
+    def search(self):
+        child = self.spawn("octant", "launch")
+        time.sleep(1.5)
+        subprocess.run(["wtype", "cal"], check=True)
+        return child
+
+    def python(self, code):
+        return self.spawn("python3", "-B", "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'cow')!r}); {code}")
+
+    def take(self):
+        sys.path.insert(0, str(ROOT / "cow"))
+        import status
+        import start
+        time.sleep(1.5)
+        self.window("dock", "cowbuttons:Octant")
+        self.change("launcher", self.search, 1)
+        for name, row in (("power", "bat"), ("volume", "vol")):
+            self.change(name, lambda: self.python(f"import status; status.menu({row!r})"), 1.8)
+        self.change("calendar", lambda: self.python("import status; status.menu('clock')"), 1.8)
+        self.change("wallpapers", lambda: self.spawn("octant", "wallpaper", "menu"), 1.8, 0)
+        self.change("indicator", lambda: self.moocow("notify", "-c", "-n", "OctantMedia", "-t", "1400",
+                                                     status.indicator("Volume", 40)) and None, .5)
+        time.sleep(1.5)
+        for helper in ("tray.py", "messages.py"):
+            self.spawn("python3", "-B", ROOT / "cow" / helper)
+        time.sleep(1)
+        self.python(SAMPLE)
+        time.sleep(1)
+        self.change("message", lambda: self.spawn("notify-send", "-a", "Calendar", "-t", "4000", "-A", "snooze=Snooze", "-A", "open=Open",
+                                                       "Lunch with the team", "12:30 at the corner café"), 1.2)
+        time.sleep(4)
+        self.change("background", lambda: self.python("import status; status.menu('apps')"), 1.8)
+        self.spawn("octant", "about")
+        self.window("about", "octant-about")
+        self.children[-1].terminate()
+        # The whole desktop, last, because its windows would show behind the others.
+        self.moocow("exec", "octant", "demo", "notes")
+        self.wait("notes")
+        self.moocow("winops", "-i")
+        self.spawn("nautilus", "--new-window", os.environ["HOME"])
+        self.place("Nautilus", 230, 330, 640, 470)
+        self.moocow("exec", "octant", "demo", "terminal")
+        self.place("terminal", 560, 50)
+        self.moocow("menu-show", "Desktop", "-x", 124, "-y", 26)
+        time.sleep(.6)
+        self.grab("desktop")
+        command = list(start.lockers()[0])
+        if command[0] == "gtklock":
+            command[command.index("--date-format") + 1] = "user@octant -"
+            self.spawn(*command)
+            time.sleep(2.5)
+            self.grab("lock", "-g", "508,282 520x300")
+
+
+def environment(pid):
+    try:
+        return dict(e.split("=", 1) for e in Path(f"/proc/{pid}/environ").read_text().split("\0") if "=" in e)
+    except OSError:
+        return {}
+
+
+def main():
+    if sys.argv[1:2] == ["--inside"]:   # on the private bus
+        look, dest = sys.argv[2], Path(sys.argv[3])
+        session = subprocess.Popen([ROOT / "cow/session", "nested"], start_new_session=True)
+        shots = Shots(look, dest)
+        try:
+            for _ in range(100):
+                time.sleep(.1)
+                inside = next((env for env in map(environment, subprocess.run(
+                    ["pgrep", "-x", "cow"], capture_output=True, text=True).stdout.split())
+                    if env.get("OCTANT_RIVER") == str(session.pid)), None)
+                if inside:
+                    break
+            else:
+                raise SystemExit("The nested session did not start")
+            time.sleep(2)
+            os.environ.clear()
+            os.environ.update(inside)
+            shots.take()
+        finally:
+            for child in shots.children:
+                if child.poll() is None:
+                    child.terminate()
+            session.terminate()
+            session.wait(10)
+        return
+    dest = Path(sys.argv[1] if sys.argv[1:] else ROOT / "docs/images").resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    for look in ("light", "dark"):
+        with tempfile.TemporaryDirectory(prefix="octant-shots-") as tmp:
+            home = Path(tmp, "octant")
+            for folder in ("Desktop", "Documents", "Downloads", "Music", "Pictures/Wallpapers", "Projects", "Videos"):
+                (home / folder).mkdir(parents=True)
+            for name, color in (("Harbor", "#35586b"), ("Meadow", "#5b7a4e")):
+                subprocess.run(["magick", "-size", "640x640", f"xc:{color}", home / f"Pictures/Wallpapers/{name}.png"], check=True)
+            Path(tmp, "bus.conf").write_text(BUS)
+            keep = {k: v for k, v in os.environ.items() if not k.startswith(("OCTANT", "INDIGO", "XDG_CONFIG", "XDG_DATA_HOME", "XDG_CACHE"))}
+            env = keep | dict(HOME=str(home), USER="user", OCTANT_THEME=look, OCTANT_REDACT="1", OCTANT_MODE="1920x1080",
+                              OCTANT_SCALE="1.25", GSETTINGS_BACKEND="memory", GIO_USE_VFS="local", GTK_USE_PORTAL="0",
+                              NO_AT_BRIDGE="1", GTK_A11Y="none", ADW_DISABLE_PORTAL="1", ADW_DEBUG_COLOR_SCHEME=f"prefer-{look}")
+            subprocess.run(["dbus-run-session", "--config-file", Path(tmp, "bus.conf"), "--", sys.executable, "-B",
+                            __file__, "--inside", look, dest], env=env, check=True)
+
+
+if __name__ == "__main__":
+    main()

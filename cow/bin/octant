@@ -1,0 +1,60 @@
+#!/bin/sh
+set -eu
+if [ -f "${OCTANT_RUN:-}/profile" ]; then
+    case "$(cat "$OCTANT_RUN/profile")" in
+        sharp) export OCTANT_LARGE=1 ;;
+        scaled) unset OCTANT_LARGE ;;
+    esac
+fi
+on_battery() {
+    found=1
+    for supply in "${OCTANT_SUPPLY:-/sys/class/power_supply}"/*; do
+        [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] || continue
+        [ "$(cat "$supply/online")" = 0 ] || return 1
+        found=0
+    done
+    return $found
+}
+case "$1" in
+  screenshot) shift; exec python3 -B "$OCTANT/screenshot.py" "$@" ;;
+  display) shift; exec python3 -B "$OCTANT/display.py" "$@" ;;
+  demo) exec octant term -- "$OCTANT/demo" "$2" ;;
+  wallpaper) shift; exec python3 -B "$OCTANT/wallpaper.py" "$@" ;;
+  about) shift; exec python3 -B "$OCTANT/about.py" "$@" ;;
+  running) exec python3 -B "$OCTANT/tray.py" running ;;
+  shutdown) [ -z "${OCTANT_TEST:-}" ] || exit 1   # nested tests must not stop the host
+    exec systemctl poweroff ;;
+  theme) shift; exec flock -n "$OCTANT_RUN/theme.lock" python3 -B "$OCTANT/theme.py" "$@" ;;
+  dictate) shift
+    exec "${XDG_DATA_HOME:-$HOME/.local/share}/octant-dictate/venv/bin/python" -B "$OCTANT/dictate.py" "$@" ;;
+  auto-brightness) shift; exec python3 -B "$OCTANT/autobright.py" "$@" ;;
+  term) shift
+    size=10.5
+    if [ "${OCTANT_LARGE:-}" = 1 ]; then size=13; fi
+    exec wezterm --config-file "$OCTANT/../wezterm/wezterm.lua" --config font_size="$size" --config enable_wayland=true start --always-new-process "$@" ;;
+  launch) exec rofi -no-config -theme "$OCTANT_RUN/launcher.rasi" -show drun -matching fuzzy -show-icons ;;
+  idle) touch "$OCTANT_RUN/idle"   # the panel suspends if power is lost while this exists
+    exec flock -n "$OCTANT_RUN/bench-idle" python3 -B "$OCTANT/status.py" idle ;;
+  dim) [ "${2-}" != battery ] || on_battery || exit 0
+    [ ! -e "$OCTANT_RUN/dimmed" ] || exit 0
+    level=$(brightnessctl get)
+    low=$(($(brightnessctl max) * 3 / 10))
+    [ "$level" -gt "$low" ] || exit 0
+    echo "$level" > "$OCTANT_RUN/dimmed"
+    exec flock -n "$OCTANT_RUN/bench-idle" brightnessctl -q set "$low" ;;
+  active) rm -f "$OCTANT_RUN/idle"
+    [ -e "$OCTANT_RUN/dimmed" ] || exit 0
+    brightnessctl -q set "$(cat "$OCTANT_RUN/dimmed")"
+    rm -f "$OCTANT_RUN/dimmed"
+    if [ -f "$OCTANT_RUN/autobright.pid" ]; then kill -USR1 "$(cat "$OCTANT_RUN/autobright.pid")" 2>/dev/null || :; fi ;;
+  screen-off)
+    if [ "${2-}" = battery ]; then
+        on_battery || exit 0
+        exec flock -n "$OCTANT_RUN/bench-idle" sh -c 'octant lock && exec wlopm --off "*"'
+    fi
+    [ "${2-}" != locked ] || pgrep -u "$(id -u)" -x 'gtklock|swaylock' >/dev/null || exit 0
+    exec flock -n "$OCTANT_RUN/bench-idle" wlopm --off '*' ;;
+  screen-on) exec wlopm --on '*' ;;
+  lock|suspend|vol|bright|panel) exec python3 -B "$OCTANT/status.py" "$@" ;;
+  *) exit 2 ;;
+esac

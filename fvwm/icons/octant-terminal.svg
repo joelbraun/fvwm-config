@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <!-- winterm: a little console with a shell prompt -->
+  <!-- Terminal: a little console with a shell prompt -->
   <path d="M14 38h20l3 6H11z" fill="#9fabb5" stroke="#1c1c24" stroke-width="1.5" stroke-linejoin="round"/>
   <rect x="4" y="4" width="40" height="33" rx="2" fill="#b4c0c8" stroke="#1c1c24" stroke-width="1.5"/>
   <path d="M6 35V6h36" fill="none" stroke="#e2e9ee" stroke-width="1.5"/>

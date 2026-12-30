@@ -1,34 +1,23 @@
-# Indigo Magic on River and CoW
+# The Octant Desktop on River and CoW
 
 This is an opt-in session for the same checkout as [FVWM3](../README.md). Keep the checkout in place. The user launcher is a symlink. Nothing writes to the FVWM, rofi, WezTerm, GNOME or River defaults.
 
-[![1920×1080 nested River at 125%](evidence/nested-1920x1080-1.25.png)](evidence/nested-1920x1080-1.25.png)
+This page has the details. The [main README](../README.md) has pictures, [dependencies](../README.md#dependencies), [setup](../README.md#setup) and [every key](../README.md#keys). [Results and limitations](RESULTS.md) records what was tested.
 
-The image is a real **nested** session with network and device labels hidden. [Results and limitations](RESULTS.md) include the original-size crops. Direct login and physical scale switching work on the T490. Suspend and power comparisons are pending. Keep GNOME available until those tests pass.
-
-## Install on Fedora 45 Workstation
-
-Use modern River 0.5.x, CoW 0.4 and a Wayland-capable WezTerm. The tested machine already had WezTerm from a nightly RPM. The other packages are available through Fedora. Use the repository root for these commands.
+## Trying it before logging in
 
 ```sh
-sudo dnf install river cow swayidle swaylock gtklock wayland-utils wlr-randr grim slurp wl-clipboard ImageMagick \
-  xorg-x11-server-Xwayland xterm rofi urw-base35-fonts dejavu-sans-mono-fonts \
-  python3-gobject python3-cairo gtk3 util-linux NetworkManager bluez brightnessctl wlopm \
-  pulseaudio-utils pavucontrol gnome-calculator gnome-clocks nautilus firefox
-cow/install check
-cow/install install
-~/.local/bin/indigo-session smoke
-~/.local/bin/indigo-session nested
-sudo cow/install install --login
+~/.local/bin/octant-session smoke
+~/.local/bin/octant-session nested
 ```
 
 Smoke opens a terminal. Type, open another with Ctrl+Alt+Return, use Alt+Tab, launch xterm and exit with Super+Alt+Escape. Repeat for restart. Close the smoke session before starting nested. Nested mode omits idle and automatic sleep handlers. Network, sound and brightness controls still affect the host. Never launch the session as root.
 
-The last command registers **Indigo Magic (CoW)** in GDM for the machine. Each user who selects it needs their own launcher. Save work, log out, select your account and choose that name at the gear menu. The packaged entries called cow and river do not load this configuration. GDM can remember the last selection. Choose GNOME again for recovery. The installer does not set a default.
+`sudo cow/install install --login` registers **Octant Desktop** in GDM for the machine. Each user who selects it needs their own launcher. Save work, log out, select your account and choose that name at the gear menu. The packaged entries called cow and river do not load this configuration. GDM can remember the last selection. Choose GNOME again for recovery. The installer does not set a default.
 
-## Sharp text on the T490
+## Sharp text
 
-Run `indigo display sharp` in an Indigo terminal for native 1920×1080 pixels and enlarged desktop controls. Run `indigo display scaled` to restore 125% output scaling. Both commands update the running session and save the choice in `~/.config/indigo-cow/profile` (or XDG_CONFIG_HOME). This per-user preference stays on disk after removing the launcher. The Toolchest and dock restart, and application windows stay open. Existing terminals retain their own zoom. Use Ctrl+= or Ctrl+- to adjust them, and Ctrl+0 to reset. Newly launched Indigo terminals follow the selected profile. Other applications may need their own zoom setting.
+Run `octant display sharp` in a terminal in this session for native 1920×1080 pixels and enlarged desktop controls. Run `octant display scaled` to restore 125% output scaling. Both commands update the running session and save the choice in `~/.config/octant/profile` (or XDG_CONFIG_HOME). This per-user preference stays on disk after removing the launcher. The Tools menu and dock restart, and application windows stay open. Existing terminals retain their own zoom. Use Ctrl+= or Ctrl+- to adjust them, and Ctrl+0 to reset. Newly launched terminals follow the selected profile. Other applications may need their own zoom setting.
 
 ## Use
 
@@ -36,14 +25,14 @@ Run `indigo display sharp` in an Indigo terminal for native 1920×1080 pixels an
 - Super+Space launches, Super+Tab filters managed windows, Alt+Tab cycles, Alt+Escape opens Desktop. Alt+F4 closes, Super+M or Alt+F9 minimizes and Alt+F10 toggles maximize. Super+arrows tile, maximize or unmaximize. Ctrl+Alt+arrows change pages.
 - Print Screen starts a selection and copies it on release. Ctrl+Print Screen selects and saves a PNG in Pictures/Screenshots. Hold Space while dragging to move the selection, or Escape to cancel.
 - Shift+Print Screen copies all displays. Ctrl+Shift+Print Screen saves all displays.
-- Super+Shift+4 still saves a selection and Ctrl+Super+Shift+4 copies it. The selector uses slurp from PATH or ~/.local/libexec/indigo-cow.
+- Super+Shift+4 still saves a selection and Ctrl+Super+Shift+4 copies it. The selector uses slurp from PATH or ~/.local/libexec/octant.
 - Click status rows for menus. Scroll audio or right-click to mute. The sound and brightness keys, panel scroll and level menus show a centered 1.4-second indicator. Muted shows the saved volume level. Repeated actions replace the previous indicator without taking focus. Super+L locks. The power menu uses the same lock gate before requesting sleep. Verify the lock locally before relying on lid close. Log out through Desktop or Super+Alt+Escape.
-- The internal eDP/LVDS output is preferred, otherwise the first enabled output. Its existing mode is preserved. Scale defaults to 1.25. Try `INDIGO_SCALE=1.5 cow/session nested` or the enlarged 100% workaround `INDIGO_LARGE=1 INDIGO_MODE=1920x1080 cow/session nested`. Only nested tests honor INDIGO_MODE. For a physical comparison from a spare TTY use `INDIGO_SCALE=1 cow/session login` or `INDIGO_LARGE=1 cow/session login` after logging out of other desktops. Avoid concurrent CoW logins under the same UID.
-- The 100% workaround enlarges the frame, title, menu text and spacing, icon tiles, terminal, Toolchest and dock. Other clients retain their own scaling. Desktop reload re-reads the generated session file. Restart the login after editing the checkout.
+- The internal eDP/LVDS output is preferred, otherwise the first enabled output. Its existing mode is preserved. Scale defaults to 1.25. Try `OCTANT_SCALE=1.5 cow/session nested` or the enlarged 100% workaround `OCTANT_LARGE=1 OCTANT_MODE=1920x1080 cow/session nested`. Only nested tests honor OCTANT_MODE. For a physical comparison from a spare TTY use `OCTANT_SCALE=1 cow/session login` or `OCTANT_LARGE=1 cow/session login` after logging out of other desktops. Avoid concurrent CoW logins under the same UID.
+- The 100% workaround enlarges the frame, title, menu text and spacing, icon tiles, terminal, Tools menu and dock. Other clients retain their own scaling. Desktop reload re-reads the generated session file. Restart the login after editing the checkout.
 
 ## Automatic brightness
 
-On machines with an ambient light sensor (through iio-sensor-proxy), the screen follows the room light. Adjust brightness as usual and it keeps your preference as an offset, saved in `~/.config/indigo-cow/auto-brightness` (or XDG_CONFIG_HOME). Run `indigo auto-brightness off` to stop it and `indigo auto-brightness on` to start again from the current level. Nested sessions never run it.
+On machines with an ambient light sensor (through iio-sensor-proxy), the screen follows the room light. Adjust brightness as usual and it keeps your preference as an offset, saved in `~/.config/octant/auto-brightness` (or XDG_CONFIG_HOME). Run `octant auto-brightness off` to stop it and `octant auto-brightness on` to start again from the current level. Nested sessions never run it.
 
 ## Dictation
 
@@ -51,14 +40,14 @@ Hold the Copilot key and speak. When you let go, Whisper transcribes on the Inte
 
 ```sh
 sudo dnf install intel-npu-driver intel-npu-compiler wtype
-d=~/.local/share/indigo-dictate
+d=~/.local/share/octant-dictate
 python3 -m venv $d/venv
 $d/venv/bin/pip install openvino-genai huggingface_hub
 $d/venv/bin/hf download OpenVINO/whisper-large-v3-turbo-fp16-ov --local-dir $d/models/whisper-large-v3-turbo-fp16-ov
-indigo dictate check
+octant dictate check
 ```
 
-The check compiles the model for the NPU, which takes a minute or two and is cached in `~/.cache/indigo-dictate`. Run it again after an NPU driver update. Set `INDIGO_WHISPER` to another folder name in `models` to change the model.
+The check compiles the model for the NPU, which takes a minute or two and is cached in `~/.cache/octant-dictate`. Run it again after an NPU driver update. Set `OCTANT_WHISPER` to another folder name in `models` to change the model.
 
 ## Power
 
@@ -68,7 +57,7 @@ logind handles the power button, and its default is to shut down. For GNOME's be
 
 ## Keyring
 
-The login starts Fedora's oo7 Secret Service, which GDM unlocks with your password. Logging in by fingerprint cannot unlock it. The login also starts the desktop portals, which give apps the light or dark setting, file pickers and Flatpak secrets. It writes `~/.config/xdg-desktop-portal/indigo-portals.conf`, which only this desktop uses. Browser screen sharing also needs `xdg-desktop-portal-wlr`.
+The login starts Fedora's oo7 Secret Service, which GDM unlocks with your password. Logging in by fingerprint cannot unlock it. The login also starts the desktop portals, which give apps the light or dark setting, file pickers and Flatpak secrets. It writes `~/.config/xdg-desktop-portal/octant-portals.conf`, which only this desktop uses. Browser screen sharing also needs `xdg-desktop-portal-wlr`.
 
 ## Messages
 
@@ -88,11 +77,11 @@ The login applies GNOME's click method, tap-to-click and natural scrolling setti
 
 ## Light and dark
 
-Click the Theme row in the dock, use Desktop, Customize, Light / Dark, or run `indigo theme light` or `indigo theme dark`. Windows stay open while the panels restart. The choice is saved in `~/.config/indigo-cow/theme` (or XDG_CONFIG_HOME). It also sets the desktop-wide color preference that GTK apps and Firefox follow, which GNOME shares. xterm keeps its light colors.
+Click the Theme row in the dock, use Desktop, Customize, Light / Dark, or run `octant theme light` or `octant theme dark`. Windows stay open while the panels restart. The choice is saved in `~/.config/octant/theme` (or XDG_CONFIG_HOME). It also sets the desktop-wide color preference that GTK apps and Firefox follow, which GNOME shares. xterm keeps its light colors.
 
 ## Wallpapers
 
-Put PNG, JPEG, WebP, SVG or XPM files in `~/Pictures/Wallpapers`, then open Desktop, Customize, Wallpapers. Images under 512×512 (both sides) tile at their own size. Larger ones are scaled to fill the screen and cropped. The choice is saved in `~/.config/indigo-cow/wallpaper` (or XDG_CONFIG_HOME) and survives logins and display changes. If the file is gone or unreadable, the Indigo Magic gradient is shown.
+Put PNG, JPEG, WebP, SVG or XPM files in `~/Pictures/Wallpapers`, then open Desktop, Customize, Wallpapers. Images under 512×512 (both sides) tile at their own size. Larger ones are scaled to fill the screen and cropped. The choice is saved in `~/.config/octant/wallpaper` (or XDG_CONFIG_HOME) and survives logins and display changes. If the file is gone or unreadable, the Octant gradient is shown.
 
 ## Lock screen
 
@@ -115,7 +104,7 @@ sudo cow/install remove --login
 cow/install remove
 ```
 
-To update an older managed GDM entry, rerun `sudo cow/install install --login`. Installation backs up the old entry beside each destination in a hidden .NAME.indigo-backup directory. Reinstall is idempotent. Removal restores the prior file or link. If the installed contents or link target changed, both the edit and backup are retained. Inspect them before resolving the conflict. Packages and the original desktop remain in place.
+To update an older managed GDM entry, rerun `sudo cow/install install --login`. Installation backs up the old entry beside each destination in a hidden .NAME.octant-backup directory. Reinstall is idempotent. Removal restores the prior file or link. If the installed contents or link target changed, both the edit and backup are retained. Inspect them before resolving the conflict. Packages and the original desktop remain in place.
 
 ## Repeat checks
 

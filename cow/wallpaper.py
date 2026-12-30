@@ -8,7 +8,7 @@ import sys
 
 TYPES = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".xpm")
 TILE_BELOW = 512  # Images smaller than this on both sides tile at their own size.
-BUILTIN = {"gradient": "Indigo Magic", "flat": "Indigo Flat"}
+BUILTIN = {"gradient": "Octant Gradient", "flat": "Octant Flat"}
 
 
 def folder():
@@ -16,7 +16,7 @@ def folder():
 
 
 def state():
-    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "indigo-cow/wallpaper"
+    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "octant/wallpaper"
 
 
 def saved():
@@ -37,7 +37,7 @@ def prepare(directory, width, height, choice):
     """Return the CoW image value for a choice: a PNG in the session folder, or none."""
     if choice == "flat":
         return "none"
-    source = directory / "indigo.png" if choice == "gradient" else folder() / choice.removeprefix("file:")
+    source = directory / "octant.png" if choice == "gradient" else folder() / choice.removeprefix("file:")
     # CoW caches by path, so the name changes whenever the content would.
     stamp = f"{choice}\0{source.stat().st_mtime_ns}\0{width}x{height}"
     dest = directory / f"wall-{hashlib.sha256(os.fsencode(stamp)).hexdigest()[:16]}.png"
@@ -78,7 +78,7 @@ def apply(choice):
     panel = output()
     mode = next(m for m in panel["modes"] if m["current"])
     width, height = (round(mode[k] / panel["scale"]) for k in ("width", "height"))
-    moocow("background", "image", configure(Path(os.environ["INDIGO_RUN"]), width, height, choice))
+    moocow("background", "image", configure(Path(os.environ["OCTANT_RUN"]), width, height, choice))
     state().parent.mkdir(parents=True, exist_ok=True)
     state().write_text(choice + "\n")
 
@@ -87,12 +87,12 @@ def entries():
     """(label, command) pairs. File names travel as hex so no quoting can break them."""
     current = saved()
     mark = lambda choice: "* " if choice == current else ""
-    rows = [(mark(c) + label, f"exec indigo wallpaper set {c}") for c, label in BUILTIN.items()]
+    rows = [(mark(c) + label, f"exec octant wallpaper set {c}") for c, label in BUILTIN.items()]
     rows.append(("-", "-"))
     for path in images():
         label = "".join(ch for ch in path.name if ch.isprintable() and ch not in "\"'\\#$")
         rows.append((mark("file:" + path.name) + label,
-                     f"exec indigo wallpaper file {os.fsencode(path.name).hex()}"))
+                     f"exec octant wallpaper file {os.fsencode(path.name).hex()}"))
     return rows
 
 
@@ -116,7 +116,7 @@ def main(command, value=None):
         elif command == "file":
             apply("file:" + os.fsdecode(bytes.fromhex(value)))
         else:
-            raise SystemExit("usage: indigo wallpaper menu | set gradient|flat | file HEX")
+            raise SystemExit("usage: octant wallpaper menu | set gradient|flat | file HEX")
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"wallpaper: {error}", file=sys.stderr)
         subprocess.run(["moocow", "notify", "-t", "5000", "Could not set the wallpaper"])

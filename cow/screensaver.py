@@ -51,7 +51,7 @@ def main():
         elif method == "GetActiveTime":
             reply = GLib.Variant("(u)", (int(time.monotonic() - since) if since is not None else 0,))
         elif method == "Lock" or args.unpack()[0]:
-            subprocess.Popen(["indigo", "lock"])
+            subprocess.Popen(["octant", "lock"])
         # SetActive(false) is ignored: only the lock screen may unlock.
         invocation.return_value(reply)
 

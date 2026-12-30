@@ -1,6 +1,6 @@
 """App notifications: pop-ups in the top right corner, and a list of missed ones for the dock.
 
-Nothing is written to disk outside $INDIGO_RUN, which is private and removed at logout.
+Nothing is written to disk outside $OCTANT_RUN, which is private and removed at logout.
 The lock screen covers pop-ups, so those that time out behind it are listed as missed.
 """
 import html
@@ -12,7 +12,7 @@ import sys
 import time
 
 NAME, PATH = "org.freedesktop.Notifications", "/org/freedesktop/Notifications"
-OURS = "org.indigo.Messages"
+OURS = "org.octant.Messages"
 SECONDS, VISIBLE, KEEP = 7, 4, 50
 EXPIRED, DISMISSED, CLOSED = 1, 2, 3
 XML = f"""<node><interface name="{NAME}">
@@ -43,7 +43,7 @@ button:hover {background: #c7d2d9;}
 
 
 def state():
-    return Path(os.environ["INDIGO_RUN"]) / "messages.json"
+    return Path(os.environ["OCTANT_RUN"]) / "messages.json"
 
 
 def missed():
@@ -91,15 +91,15 @@ def serve():
     gi.require_version("GtkLayerShell", "0.1")
     from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, GtkLayerShell, Pango
     import theme
-    GLib.set_prgname("indigo-messages")
+    GLib.set_prgname("octant-messages")
     Gtk.init([])
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    large = os.getenv("INDIGO_LARGE") == "1" or (Path(os.environ["INDIGO_RUN"]) / "profile").read_text() == "sharp"
+    large = os.getenv("OCTANT_LARGE") == "1" or (Path(os.environ["OCTANT_RUN"]) / "profile").read_text() == "sharp"
     css = Gtk.CssProvider()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 800)
     window = Gtk.Window()
     GtkLayerShell.init_for_window(window)
-    GtkLayerShell.set_namespace(window, "indigo-messages")
+    GtkLayerShell.set_namespace(window, "octant-messages")
     GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
     for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.RIGHT):
         GtkLayerShell.set_anchor(window, edge, True)
@@ -275,7 +275,7 @@ def serve():
         elif method == "GetCapabilities":
             reply = GLib.Variant("(as)", (["actions", "body", "icon-static", "persistence"],))
         elif method == "GetServerInformation":
-            reply = GLib.Variant("(ssss)", ("Indigo Messages", "fvwm-config", "1", "1.2"))
+            reply = GLib.Variant("(ssss)", ("Octant Messages", "fvwm-config", "1", "1.2"))
         elif method in ("Open", "Clear"):
             chosen = [m for m in listed if method == "Clear" or m["id"] == args.unpack()[0]]
             for message in chosen:

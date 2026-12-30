@@ -1,18 +1,18 @@
 #!/bin/bash
 # Run from a terminal in a fresh, empty nested test session.
 set -eu
-test "${INDIGO_TEST:-}" = nested && test "${INDIGO_REDACT:-}" = 1 || exit 1
+test "${OCTANT_TEST:-}" = nested && test "${OCTANT_REDACT:-}" = 1 || exit 1
 dest=$1
 mkdir -p "$dest"
 cd "$dest"
 dimensions=$(moocow show -a output | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"][0]["width"])')
 term() {
-    moocow exec indigo demo "$1"
+    moocow exec octant demo "$1"
     sleep .9
 }
 term notes
 moocow winops -i
-term winterm
+term terminal
 moocow window-move -x 16vw -y 8vh
 if (( dimensions < 1300 )); then moocow window-resize -w 54vw -h 46vh; sleep .25; moocow window-move -x 16vw -y 8vh; fi
 term shell
@@ -24,6 +24,6 @@ else
     moocow window-move -x 41vw -y 32vh
 fi
 sleep .5
-if [ "${INDIGO_LARGE:-}" = 1 ]; then moocow menu-show Desktop -x 154 -y 32; else moocow menu-show Desktop -x 124 -y 26; fi
+if [ "${OCTANT_LARGE:-}" = 1 ]; then moocow menu-show Desktop -x 154 -y 32; else moocow menu-show Desktop -x 124 -y 26; fi
 sleep .3
-grim "nested-${INDIGO_MODE}-${INDIGO_SCALE}${INDIGO_LARGE:+-large}.png"
+grim "nested-${OCTANT_MODE}-${OCTANT_SCALE}${OCTANT_LARGE:+-large}.png"

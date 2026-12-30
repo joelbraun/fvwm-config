@@ -51,10 +51,10 @@ def watts(rows):
 
 
 def run(args):
-    if os.getenv("INDIGO_TEST") or os.getenv("XDG_SESSION_TYPE") != "wayland":
+    if os.getenv("OCTANT_TEST") or os.getenv("XDG_SESSION_TYPE") != "wayland":
         sys.exit("Use a physical Wayland login")
-    if os.getenv("INDIGO_RUN"):
-        guard = open(Path(os.environ["INDIGO_RUN"]) / "bench-idle", "a")
+    if os.getenv("OCTANT_RUN"):
+        guard = open(Path(os.environ["OCTANT_RUN"]) / "bench-idle", "a")
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         session = "cow"
     elif "GNOME" in os.getenv("XDG_CURRENT_DESKTOP", ""):

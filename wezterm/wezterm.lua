@@ -1,4 +1,4 @@
--- wezterm, dressed as an IRIX winterm to match the fvwm 4Dwm setup.
+-- wezterm, coloured to match the Octant Desktop.
 -- Pale slate background, black text, rose cursor and selection.
 local wezterm = require 'wezterm'
 local config = wezterm.config_builder()
@@ -32,7 +32,7 @@ config.colors = {
 }
 
 -- The CoW session names its theme in a file. FVWM has none and stays light.
-local run = os.getenv 'INDIGO_RUN'
+local run = os.getenv 'OCTANT_RUN'
 if run then
   local path = run .. '/theme'
   wezterm.add_to_config_reload_watch_list(path)

@@ -20,4 +20,4 @@ def build(source, directory, large, theme="light"):
         image.write_to_png(str(path))
         spec = spec.replace(f'-x 124 -y {26+i*30}"',
                             f'-x {width+4} -y {top+i*height}" image "{path}" image_position fill icon_only true')
-    (directory / "toolchest").write_text(spec)
+    (directory / "tools").write_text(spec)
