@@ -11,6 +11,8 @@ case "$1" in
   display) shift; exec python3 -B "$INDIGO/display.py" "$@" ;;
   demo) exec indigo term -- "$INDIGO/demo" "$2" ;;
   wallpaper) shift; exec python3 -B "$INDIGO/wallpaper.py" "$@" ;;
+  dictate) shift
+    exec "${XDG_DATA_HOME:-$HOME/.local/share}/indigo-dictate/venv/bin/python" -B "$INDIGO/dictate.py" "$@" ;;
   term) shift
     size=10.5
     if [ "${INDIGO_LARGE:-}" = 1 ]; then size=13; fi

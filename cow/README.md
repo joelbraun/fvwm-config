@@ -41,6 +41,21 @@ Run `indigo display sharp` in an Indigo terminal for native 1920×1080 pixels an
 - The internal eDP/LVDS output is preferred, otherwise the first enabled output. Its existing mode is preserved. Scale defaults to 1.25. Try `INDIGO_SCALE=1.5 cow/session nested` or the enlarged 100% workaround `INDIGO_LARGE=1 INDIGO_MODE=1920x1080 cow/session nested`. Only nested tests honor INDIGO_MODE. For a physical comparison from a spare TTY use `INDIGO_SCALE=1 cow/session login` or `INDIGO_LARGE=1 cow/session login` after logging out of other desktops. Avoid concurrent CoW logins under the same UID.
 - The 100% workaround enlarges the frame, title, menu text and spacing, icon tiles, terminal, Toolchest and dock. Other clients retain their own scaling. Desktop reload re-reads the generated session file. Restart the login after editing the checkout.
 
+## Dictation
+
+Hold the Copilot key and speak. When you let go, Whisper transcribes on the Intel NPU and types the text into the focused window. Without `wtype`, or if the screen is locked, the text goes to the clipboard. Recording stops by itself after five minutes. Audio stays on this machine and is deleted after transcription.
+
+```sh
+sudo dnf install intel-npu-driver intel-npu-compiler wtype
+d=~/.local/share/indigo-dictate
+python3 -m venv $d/venv
+$d/venv/bin/pip install openvino-genai huggingface_hub
+$d/venv/bin/hf download OpenVINO/whisper-large-v3-turbo-fp16-ov --local-dir $d/models/whisper-large-v3-turbo-fp16-ov
+indigo dictate check
+```
+
+The check compiles the model for the NPU, which takes a minute or two and is cached in `~/.cache/indigo-dictate`. Run it again after an NPU driver update. Set `INDIGO_WHISPER` to another folder name in `models` to change the model.
+
 ## Wallpapers
 
 Put PNG, JPEG, WebP, SVG or XPM files in `~/Pictures/Wallpapers`, then open Desktop, Customize, Wallpapers. Images under 512×512 (both sides) tile at their own size. Larger ones are scaled to fill the screen and cropped. The choice is saved in `~/.config/indigo-cow/wallpaper` (or XDG_CONFIG_HOME) and survives logins and display changes. If the file is gone or unreadable, the Indigo Magic gradient is shown.

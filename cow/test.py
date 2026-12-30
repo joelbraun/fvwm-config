@@ -269,5 +269,25 @@ class Desktop(unittest.TestCase):
             bench.watts([row|dict(Wh=40) for row in rows])
 
 
+class Dictation(unittest.TestCase):
+    def test_silence_is_not_transcribed(self):
+        import dictate
+        with tempfile.TemporaryDirectory() as tmp, patch.object(dictate, "load") as load, \
+                patch.object(dictate, "notify") as notify, patch.object(dictate, "deliver") as deliver, \
+                patch.object(dictate, "record", side_effect=lambda _, path: path.write_bytes(bytes(3200))):
+            dictate.start(Path(tmp))
+            load.return_value.generate.assert_not_called()
+            deliver.assert_not_called()
+            self.assertTrue(notify.call_args.args[0].startswith("No speech"))
+            self.assertFalse(Path(tmp, "dictate.raw").exists())
+
+    def test_locked_screen_copies(self):
+        import dictate
+        with patch.object(dictate.shutil, "which", return_value="/usr/bin/wtype"), \
+                patch.object(dictate, "locked", return_value=True), patch.object(subprocess, "run") as run:
+            self.assertEqual(dictate.deliver("hello"), "Copied to clipboard")
+            self.assertEqual(run.call_args.args[0], ["wl-copy"])
+
+
 if __name__ == "__main__":
     unittest.main()
