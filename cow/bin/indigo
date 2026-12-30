@@ -6,6 +6,15 @@ if [ -f "${INDIGO_RUN:-}/profile" ]; then
         scaled) unset INDIGO_LARGE ;;
     esac
 fi
+on_battery() {
+    found=1
+    for supply in "${INDIGO_SUPPLY:-/sys/class/power_supply}"/*; do
+        [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] || continue
+        [ "$(cat "$supply/online")" = 0 ] || return 1
+        found=0
+    done
+    return $found
+}
 case "$1" in
   screenshot) shift; exec python3 -B "$INDIGO/screenshot.py" "$@" ;;
   display) shift; exec python3 -B "$INDIGO/display.py" "$@" ;;
@@ -25,7 +34,8 @@ case "$1" in
   launch) exec rofi -no-config -theme "$INDIGO_RUN/launcher.rasi" -show drun -matching fuzzy -show-icons ;;
   idle) touch "$INDIGO_RUN/idle"   # the panel suspends if power is lost while this exists
     exec flock -n "$INDIGO_RUN/bench-idle" python3 -B "$INDIGO/status.py" idle ;;
-  dim) [ ! -e "$INDIGO_RUN/dimmed" ] || exit 0
+  dim) [ "${2-}" != battery ] || on_battery || exit 0
+    [ ! -e "$INDIGO_RUN/dimmed" ] || exit 0
     level=$(brightnessctl get)
     low=$(($(brightnessctl max) * 3 / 10))
     [ "$level" -gt "$low" ] || exit 0
@@ -36,7 +46,12 @@ case "$1" in
     brightnessctl -q set "$(cat "$INDIGO_RUN/dimmed")"
     rm -f "$INDIGO_RUN/dimmed"
     if [ -f "$INDIGO_RUN/autobright.pid" ]; then kill -USR1 "$(cat "$INDIGO_RUN/autobright.pid")" 2>/dev/null || :; fi ;;
-  screen-off) [ "${2-}" != locked ] || pgrep -u "$(id -u)" -x 'gtklock|swaylock' >/dev/null || exit 0
+  screen-off)
+    if [ "${2-}" = battery ]; then
+        on_battery || exit 0
+        exec flock -n "$INDIGO_RUN/bench-idle" sh -c 'indigo lock && exec wlopm --off "*"'
+    fi
+    [ "${2-}" != locked ] || pgrep -u "$(id -u)" -x 'gtklock|swaylock' >/dev/null || exit 0
     exec flock -n "$INDIGO_RUN/bench-idle" wlopm --off '*' ;;
   screen-on) exec wlopm --on '*' ;;
   lock|suspend|vol|bright|panel) exec python3 -B "$INDIGO/status.py" "$@" ;;

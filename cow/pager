@@ -2,7 +2,7 @@ desks 0 0
 columns 1
 desktop-labels false
 monitor-labels false
-window-labels true
+window-labels false
 window-icons false
 match-stacking true
 style page.bg 0x56677f
