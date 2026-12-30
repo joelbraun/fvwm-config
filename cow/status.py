@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import theme as themes
+import tray
 from concurrent.futures import ThreadPoolExecutor
 
 spec = importlib.util.spec_from_file_location("net", Path(__file__).resolve().parents[1] / "fvwm/scripts/netctl.py")
@@ -167,6 +168,8 @@ def menu(row):
     if row == "theme":
         # Detached, because redrawing restarts this panel.
         return net.spawn("indigo", "theme", "toggle")
+    if row == "apps":
+        return tray.menu(choice)
     if row == "clock":
         return net.show_calendar()
     if row == "bat":
@@ -262,6 +265,7 @@ def panel():
       padding: 0 6px; margin: 0; font: italic bold 12px "Nimbus Sans";
       border: 1px solid; border-color: #d6dee4 #5c6873 #5c6873 #d6dee4;}
     button.low {background: #b0483a; color: white;}
+    button.attention {background: #d2aaa0;}
     button:hover {background: #c7d2d9; color: #000000;}
     button:active {background: #d2aaa0; border-color: #5c6873 #d6dee4 #d6dee4 #5c6873;}
     """
@@ -354,7 +358,7 @@ def panel():
         actions.submit(media, "vol", action)
         return True
 
-    for key in ("bat", "wifi", "bt", "vol", "theme", "clock"):
+    for key in ("bat", "wifi", "bt", "vol", "apps", "theme", "clock"):
         btn = buttons[key] = Gtk.Button()
         btn.set_size_request(160, 22)
         label = Gtk.Label(label="Theme  " + look if key == "theme" else "…", xalign=0)
@@ -410,6 +414,15 @@ def panel():
         net.run("moocow", *image.split(" ", 2))
         net.run("moocow", "icon-placement", "box", iconbox(width))
 
+    def background(*_):
+        label, attention = tray.text(tray.items())
+        buttons["apps"].get_child().set_text(label)
+        ctx = buttons["apps"].get_style_context()
+        (ctx.add_class if attention else ctx.remove_class)("attention")
+
+    watch = Gio.File.new_for_path(str(tray.state())).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+    watch.connect("changed", background)
+    background()
     win.show_all()
     size = dimensions()
     win.get_screen().connect("monitors-changed", resize)

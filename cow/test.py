@@ -13,6 +13,7 @@ import screenshot
 import start
 import status
 from status import net
+import tray
 import wallpaper
 
 place = runpy.run_path(str(Path(__file__).with_name("install")))["place"]
@@ -61,7 +62,7 @@ class Desktop(unittest.TestCase):
             start.preference().write_text("sharp\n")
             self.assertTrue(start.use_large_profile())
             start.modules(Path(tmp))
-            self.assertIn("200 height 168", Path(tmp, "dock").read_text())
+            self.assertIn("200 height 196", Path(tmp, "dock").read_text())
             self.assertIn("cell 150 38", Path(tmp, "toolchest").read_text())
             self.assertIn("Italic 14", Path(tmp, "launcher.rasi").read_text())
             os.environ["INDIGO_SCALE"] = "1.25"
@@ -267,6 +268,31 @@ class Desktop(unittest.TestCase):
                 bench.watts(rows[:1]+[rows[1]|change]+rows[2:])
         with self.assertRaises(ValueError):
             bench.watts([row|dict(Wh=40) for row in rows])
+
+
+class Tray(unittest.TestCase):
+    def test_row_text(self):
+        row = lambda name, attention=False: dict(name=name, attention=attention)
+        self.assertEqual(tray.text([]), ("No Background Items", False))
+        self.assertEqual(tray.text([row("1Password")]), ("1 Background Item", False))
+        self.assertEqual(tray.text([row("A"), row("B", True)]), ("2 Background Items", True))
+
+    def test_menu_offers_quit_once(self):
+        node = lambda i, label, kids=(), **p: (i, dict(label=label, **p), list(kids))
+        root = (0, {}, [node(1, "_Lock"), node(2, "", type="separator"), node(3, "Hidden", visible=False),
+                        node(4, "More", [node(5, "Deep")]), node(6, "Quit 1Password")])
+        self.assertEqual(tray.flatten(root), [(1, "Lock", []), (4, "More", [(5, "Deep", [])]), (6, "Quit 1Password", [])])
+        row = dict(name="X", pid=5, command="x", menu="/m")
+        for entries, labels in ((tray.flatten(root), ["Open", "Lock", "More  ›", "Quit 1Password"]), ([], ["Open", "Quit"])):
+            choose = Mock()
+            with patch.object(tray, "layout", return_value=entries):
+                tray.app_menu(row, choose)
+            self.assertEqual([label for label, _ in choose.call_args.args[1]], labels)
+
+    def test_last_window_closed(self):
+        row = dict(aliases=["1password"])
+        self.assertEqual(tray.closed({"1password", "x"}, {"x"}, [row]), [row])
+        self.assertEqual(tray.closed({"x"}, set(), [row]), [])
 
 
 class Touchpad(unittest.TestCase):

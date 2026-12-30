@@ -70,6 +70,10 @@ logind handles the power button, and its default is to shut down. For GNOME's be
 
 The login starts Fedora's oo7 Secret Service, which GDM unlocks with your password. Logging in by fingerprint cannot unlock it. The login also starts the desktop portals, which give apps the light or dark setting, file pickers and Flatpak secrets. It writes `~/.config/xdg-desktop-portal/indigo-portals.conf`, which only this desktop uses. Browser screen sharing also needs `xdg-desktop-portal-wlr`.
 
+## Background apps
+
+Apps that keep running without a window, and would show a tray icon elsewhere, are counted in the dock's Background Items row. Click it to open an app, use its own menu or quit it. The row turns rose when an app wants attention. The first time such an app's window closes, a message says it is still running. System, Running Programs lists every open app, including ones without a tray icon, and can quit them.
+
 ## Password prompts
 
 With `mate-polkit` installed, the login starts its agent, so apps can ask for your password or fingerprint. Without it those requests fail.

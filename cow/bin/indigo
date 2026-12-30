@@ -11,6 +11,7 @@ case "$1" in
   display) shift; exec python3 -B "$INDIGO/display.py" "$@" ;;
   demo) exec indigo term -- "$INDIGO/demo" "$2" ;;
   wallpaper) shift; exec python3 -B "$INDIGO/wallpaper.py" "$@" ;;
+  running) exec python3 -B "$INDIGO/tray.py" running ;;
   shutdown) [ -z "${INDIGO_TEST:-}" ] || exit 1   # nested tests must not stop the host
     exec systemctl poweroff ;;
   theme) shift; exec flock -n "$INDIGO_RUN/theme.lock" python3 -B "$INDIGO/theme.py" "$@" ;;

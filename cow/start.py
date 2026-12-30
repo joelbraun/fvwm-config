@@ -99,7 +99,7 @@ def modules(directory):
     build(ROOT / "toolchest", directory, LARGE, look)
     dock = theme.tint((ROOT / "dock").read_text(), look)
     if LARGE:
-        dock = dock.replace("160 height 132", "200 height 168").replace("160 height 120", "200 height 150")
+        dock = dock.replace("160 height 154", "200 height 196").replace("160 height 120", "200 height 150")
     (directory / "dock").write_text(dock)
     rasi = theme.tint((ROOT.parent / "rofi/irix.rasi").read_text(), look)
     if LARGE:
@@ -232,6 +232,7 @@ async def start(directory):
             # Optional, so it is not in tasks: losing it must not end the session.
             await spawn("setpriv", "--pdeathsig", "TERM", "indigo", "auto-brightness")
             await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / "touchpad.py")
+            await spawn("setpriv", "--pdeathsig", "TERM", "python3", "-B", ROOT / "tray.py")
             # Shows the system's password prompts, which GNOME Shell does itself.
             if os.access(POLKIT_AGENT, os.X_OK):
                 await spawn("setpriv", "--pdeathsig", "TERM", POLKIT_AGENT)
